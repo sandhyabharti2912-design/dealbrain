@@ -305,6 +305,60 @@ export async function handleDealBrainRequest(
       return res.end(JSON.stringify({ ok: true, user }));
     }
 
+    if (req.method === "POST" && pathname === "/api/saas/login-pin") {
+      const body = await readJsonBody<{ phone?: string; pin?: string }>(req);
+      const normPhone = normalizeWhatsAppNumber(body.phone);
+      const pin = (body.pin ?? "").trim();
+      if (!normPhone) return sendJson(res, 400, { error: "Valid WhatsApp number daalein." });
+      if (!/^\d{4,8}$/.test(pin)) return sendJson(res, 400, { error: "4 se 8 digits ka PIN daalein." });
+
+      const secureAttr = isVercel ? "; Secure" : "";
+
+      // 1. Check isolated multi-tenant workspace ws_<phone>
+      const userWs = getWorkspaceEntry(`ws_${normPhone}`);
+      await ensureHydratedFromSupabase(userWs);
+      const wsPinHash = userWs.engine.getAppPinHash();
+      if (wsPinHash) {
+        if (!verifyPinHash(pin, wsPinHash)) {
+          return sendJson(res, 401, { error: "Galat PIN. Dubara try karein ya OTP se login karein." });
+        }
+        const user = await upsertSaaSUser(normPhone);
+        const wsToken = signWorkspaceToken(normPhone, sessionSecret);
+        const authToken = signAuthCookie(wsPinHash);
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Set-Cookie": [
+            `db_ws=${wsToken}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=2592000`,
+            `db_auth=${authToken}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`,
+          ],
+        });
+        return res.end(JSON.stringify({ ok: true, workspace: "multi-tenant", user }));
+      }
+
+      // 2. Fallback: allow returning owner who set PIN on the default workspace with matching reportPhone
+      await ensureHydratedFromSupabase(defaultWorkspace);
+      const defHash = defaultWorkspace.engine.getAppPinHash();
+      const defPhone = normalizeWhatsAppNumber(defaultWorkspace.engine.getReportConfig().reportPhone);
+      if (defHash && defPhone && defPhone === normPhone) {
+        if (!verifyPinHash(pin, defHash)) {
+          return sendJson(res, 401, { error: "Galat PIN. Dubara try karein." });
+        }
+        const authToken = signAuthCookie(defHash);
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Set-Cookie": [
+            `db_ws=; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=0`,
+            `db_auth=${authToken}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`,
+          ],
+        });
+        return res.end(JSON.stringify({ ok: true, workspace: "default" }));
+      }
+
+      return sendJson(res, 404, {
+        error: "Is number par PIN set nahi hai. Pehle WhatsApp OTP se login karke Profile mein PIN set karein.",
+      });
+    }
+
     if (req.method === "GET" && pathname === "/api/saas/me") {
       if (!saasPhone) {
         return sendJson(res, 200, { loggedIn: false, user: null, workspaceKey: "primary" });
@@ -576,6 +630,7 @@ export async function handleDealBrainRequest(
       pathname === "/api/webhook/whatsapp" ||
       pathname === "/api/saas/request-otp" ||
       pathname === "/api/saas/verify-otp" ||
+      pathname === "/api/saas/login-pin" ||
       pathname === "/api/saas/me" ||
       pathname === "/api/saas/logout";
     if (!isPublicRoute && !isRequestAuthenticated(req, engine)) {

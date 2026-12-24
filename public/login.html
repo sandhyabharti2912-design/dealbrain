@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#008069" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <title>DealBrain — Broker Login (WhatsApp OTP)</title>
+  <title>DealBrain — Broker Login</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
@@ -47,10 +47,7 @@
       display: grid;
       gap: 15px;
     }
-    .card-top {
-      display: flex;
-      justify-content: flex-end;
-    }
+    .card-top { display: flex; justify-content: flex-end; }
     .lang-switch {
       display: inline-flex;
       background: var(--surface-2);
@@ -74,6 +71,32 @@
       background: #fff;
       color: var(--brand);
       box-shadow: 0 1px 2px rgba(11, 18, 32, 0.08);
+    }
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+    }
+    .mode-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .mode-tab.active {
+      background: #fff;
+      color: var(--brand);
+      box-shadow: 0 1px 3px rgba(11, 18, 32, 0.08);
     }
     .mark {
       width: 52px;
@@ -122,7 +145,8 @@
     }
     .btn:hover { background: var(--brand-hover); transform: translateY(-1px); }
     .btn-ghost { background: transparent; color: var(--muted); box-shadow: none; font-size: 13px; padding: 6px; }
-    .status { font-size: 12.5px; text-align: center; min-height: 18px; }
+    .btn-ghost:hover { background: transparent; color: var(--brand); transform: none; }
+    .status { font-size: 12.5px; text-align: center; min-height: 18px; line-height: 1.4; }
     .foot { text-align: center; font-size: 12.5px; color: var(--muted); }
     .foot a { color: var(--brand); font-weight: 600; text-decoration: none; }
     .foot a:hover { text-decoration: underline; }
@@ -152,6 +176,13 @@
     <p class="sub" id="loginSub">Apna private workspace banaayein — password ki zaroorat nahi.</p>
     <div class="trial-pill" id="trialPill">🎁 7-Day Free Trial • Zero Credit Card</div>
 
+    <!-- Mode Switcher: OTP vs PIN -->
+    <div class="mode-tabs" role="tablist">
+      <button class="mode-tab active" id="mtOtp" type="button" onclick="switchMode('otp')">📲 WhatsApp OTP</button>
+      <button class="mode-tab" id="mtPin" type="button" onclick="switchMode('pin')">🔒 Login with PIN</button>
+    </div>
+
+    <!-- OTP Flow -->
     <div id="stepPhone" style="display:grid; gap:12px;">
       <div class="field">
         <label id="nameLbl">Aapka Naam</label>
@@ -173,6 +204,20 @@
       <button class="btn btn-ghost" id="backPhoneBtn" onclick="backToPhone()">← Number badlein</button>
     </div>
 
+    <!-- PIN Flow -->
+    <div id="stepPin" style="display:none; gap:12px;">
+      <div class="field">
+        <label id="pinPhoneLbl">WhatsApp Number</label>
+        <input id="pinPhoneInput" type="tel" inputmode="numeric" placeholder="98xxxxxxxx ya +9198xxxxxxxx" />
+      </div>
+      <div class="field">
+        <label id="pinLbl">4–8 Digit App PIN</label>
+        <input id="pinLoginInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" style="text-align:center; font-size:20px; letter-spacing:0.25em;" onkeydown="if(event.key==='Enter') loginWithPin()" />
+      </div>
+      <button class="btn" id="pinLoginBtn" onclick="loginWithPin()">🔓 Login with PIN</button>
+      <button class="btn btn-ghost" id="forgotPinBtn" type="button" onclick="forgotPinSwitch()">Forgot PIN? Use WhatsApp OTP</button>
+    </div>
+
     <div class="status" id="statusLine"></div>
     <div class="foot">
       <a href="/welcome" id="backWelcomeLink">← Pricing &amp; Features</a>
@@ -185,6 +230,8 @@
         title: 'DealBrain Broker Login',
         sub: 'Apna private workspace banaayein — password ki zaroorat nahi.',
         trial: '🎁 7-Day Free Trial • Zero Credit Card',
+        tabOtp: '📲 WhatsApp OTP',
+        tabPin: '🔒 Login with PIN',
         nameLbl: 'Aapka Naam',
         namePh: 'Jaise: Rajesh Sharma',
         phoneLbl: 'WhatsApp Number',
@@ -193,20 +240,28 @@
         otpLbl: '6-Digit WhatsApp OTP',
         verifyBtn: '✓ Verify & Open My Workspace',
         backPhone: '← Number badlein',
+        pinPhoneLbl: 'WhatsApp Number',
+        pinLbl: '4–8 Digit App PIN',
+        pinBtn: '🔓 Login with PIN',
+        forgotPin: 'Forgot PIN? WhatsApp OTP use karein',
         backWelcome: '← Pricing & Features',
         errPhone: 'WhatsApp number daalein.',
         sending: 'WhatsApp par OTP bhej rahe hain...',
         sentOk: 'OTP bhej diya gaya hai! ✅',
         errOtp: '6-digit OTP daalein.',
+        errPin: '4 se 8 digits ka PIN daalein.',
         verifying: 'Verify ho raha hai...',
         ready: 'Workspace ready! DealBrain khul raha hai...',
         errSend: 'OTP send nahi hua.',
         errWrongOtp: 'Galat OTP. Dubara check karein.',
+        errPinLogin: 'Login nahi hua. Number aur PIN check karein.',
       },
       en: {
         title: 'DealBrain Broker Login',
-        sub: 'Create your private workspace — no password required.',
+        sub: 'Access your private workspace — fast & secure.',
         trial: '🎁 7-Day Free Trial • No Credit Card',
+        tabOtp: '📲 WhatsApp OTP',
+        tabPin: '🔒 Login with PIN',
         nameLbl: 'Your Name',
         namePh: 'e.g. Rajesh Sharma',
         phoneLbl: 'WhatsApp Number',
@@ -215,20 +270,27 @@
         otpLbl: '6-Digit WhatsApp OTP',
         verifyBtn: '✓ Verify & Open My Workspace',
         backPhone: '← Change Number',
+        pinPhoneLbl: 'WhatsApp Number',
+        pinLbl: '4–8 Digit App PIN',
+        pinBtn: '🔓 Login with PIN',
+        forgotPin: 'Forgot PIN? Use WhatsApp OTP',
         backWelcome: '← Pricing & Features',
         errPhone: 'Please enter your WhatsApp number.',
         sending: 'Sending OTP on WhatsApp...',
         sentOk: 'OTP sent on WhatsApp! ✅',
         errOtp: 'Please enter the 6-digit OTP.',
+        errPin: 'Please enter a 4 to 8 digit PIN.',
         verifying: 'Verifying...',
         ready: 'Workspace ready! Opening DealBrain...',
         errSend: 'Could not send OTP.',
         errWrongOtp: 'Invalid OTP. Please check and retry.',
+        errPinLogin: 'Could not log in. Check your number and PIN.',
       },
     };
 
     let currentLang = 'hinglish';
     let currentPhone = '';
+    let currentMode = 'otp';
 
     function t(k) { return (LOGIN_COPY[currentLang] || LOGIN_COPY.hinglish)[k] || k; }
 
@@ -241,6 +303,8 @@
       document.getElementById('loginTitle').textContent = t('title');
       document.getElementById('loginSub').textContent = t('sub');
       document.getElementById('trialPill').textContent = t('trial');
+      document.getElementById('mtOtp').textContent = t('tabOtp');
+      document.getElementById('mtPin').textContent = t('tabPin');
       document.getElementById('nameLbl').textContent = t('nameLbl');
       document.getElementById('nameInput').placeholder = t('namePh');
       document.getElementById('phoneLbl').textContent = t('phoneLbl');
@@ -249,9 +313,42 @@
       document.getElementById('otpLbl').textContent = t('otpLbl');
       document.getElementById('verifyOtpBtn').textContent = t('verifyBtn');
       document.getElementById('backPhoneBtn').textContent = t('backPhone');
+      document.getElementById('pinPhoneLbl').textContent = t('pinPhoneLbl');
+      document.getElementById('pinPhoneInput').placeholder = t('phonePh');
+      document.getElementById('pinLbl').textContent = t('pinLbl');
+      document.getElementById('pinLoginBtn').textContent = t('pinBtn');
+      document.getElementById('forgotPinBtn').textContent = t('forgotPin');
       const backLink = document.getElementById('backWelcomeLink');
       backLink.textContent = t('backWelcome');
       backLink.href = `/welcome?lang=${currentLang}`;
+    }
+
+    function switchMode(mode) {
+      currentMode = mode === 'pin' ? 'pin' : 'otp';
+      document.getElementById('mtOtp').classList.toggle('active', currentMode === 'otp');
+      document.getElementById('mtPin').classList.toggle('active', currentMode === 'pin');
+      document.getElementById('stepPhone').style.display = currentMode === 'otp' ? 'grid' : 'none';
+      document.getElementById('stepOtp').style.display = 'none';
+      document.getElementById('stepPin').style.display = currentMode === 'pin' ? 'grid' : 'none';
+      // Keep typed phone synced between tabs
+      if (currentMode === 'pin') {
+        const p = document.getElementById('phoneInput').value.trim();
+        if (p && !document.getElementById('pinPhoneInput').value.trim()) {
+          document.getElementById('pinPhoneInput').value = p;
+        }
+      } else {
+        const p = document.getElementById('pinPhoneInput').value.trim();
+        if (p && !document.getElementById('phoneInput').value.trim()) {
+          document.getElementById('phoneInput').value = p;
+        }
+      }
+      setStatus('');
+    }
+
+    function forgotPinSwitch() {
+      const p = document.getElementById('pinPhoneInput').value.trim();
+      switchMode('otp');
+      if (p) document.getElementById('phoneInput').value = p;
     }
 
     function setStatus(msg, isErr = false) {
@@ -300,17 +397,39 @@
       }
     }
 
+    async function loginWithPin() {
+      const phone = document.getElementById('pinPhoneInput').value.trim();
+      const pin = document.getElementById('pinLoginInput').value.trim();
+      if (!phone) return setStatus(t('errPhone'), true);
+      if (!/^\d{4,8}$/.test(pin)) return setStatus(t('errPin'), true);
+      setStatus(t('verifying'));
+      const res = await fetch('/api/saas/login-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, pin }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setStatus(t('ready'));
+        setTimeout(() => { window.location.href = `/?lang=${currentLang}`; }, 300);
+      } else {
+        setStatus(data.error || t('errPinLogin'), true);
+      }
+    }
+
     function backToPhone() {
       document.getElementById('stepOtp').style.display = 'none';
       document.getElementById('stepPhone').style.display = 'grid';
       setStatus('');
     }
 
-    const qLang = new URLSearchParams(window.location.search).get('lang');
+    const params = new URLSearchParams(window.location.search);
+    const qLang = params.get('lang');
     const initLang = qLang === 'en' || qLang === 'hinglish'
       ? qLang
       : (localStorage.getItem('db_ui_lang') || 'hinglish');
     setLang(initLang);
+    if (params.get('mode') === 'pin') switchMode('pin');
   </script>
 </body>
 </html>
