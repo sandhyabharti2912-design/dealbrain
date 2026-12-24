@@ -1120,7 +1120,10 @@
           <h2 class="section-title" id="callListTitle">Aaj Ki Call List</h2>
           <p class="muted" id="callListSub">Serious (HOT) buyers sabse upar dikhte hain.</p>
         </div>
-        <button class="btn btn-sm" id="copyListBtn" onclick="copyCallSheet()">📋 Copy List</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-soft btn-sm" onclick="openRevivalModal()">🚀 Revive Old Leads</button>
+          <button class="btn btn-sm" id="copyListBtn" onclick="copyCallSheet()">📋 Copy List</button>
+        </div>
       </div>
 
       <div class="filter-row">
@@ -1419,6 +1422,52 @@
       </div>
       <div id="tlAiBody" style="max-height:58vh; overflow-y:auto; display:grid; gap:12px;"></div>
       <div id="tlBody" style="max-height:58vh; overflow-y:auto; display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Dead-Lead Revival Engine Modal -->
+  <div class="modal-bg" id="revivalModal" onclick="if(event.target===this) closeModal('revivalModal')">
+    <div class="modal-card" style="max-width:640px;">
+      <div class="modal-head">
+        <h3>🚀 Dead-Lead Revival Engine</h3>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('revivalModal')">✕</button>
+      </div>
+      <p class="muted" style="font-size:12.5px; margin-top:-6px;">Purani Excel/CSV leads paste ya upload karein — har buyer ko personalized WhatsApp follow-up bhej kar HOT replies wapas laayein.</p>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <label class="btn btn-sm" style="cursor:pointer;">
+          📤 Upload .CSV
+          <input type="file" accept=".csv,.txt" style="display:none;" onchange="loadRevivalCsvFile(this)" />
+        </label>
+        <button class="btn btn-soft btn-sm" onclick="loadSampleRevivalCsv()">⚡ Load Sample 5 Leads</button>
+        <button class="btn btn-danger btn-sm" onclick="clearRevivalCampaign()">Clear</button>
+      </div>
+
+      <div class="field">
+        <label>Format: Name, Phone, Requirement</label>
+        <textarea id="revCsvInput" rows="4" placeholder="Amit Sharma, +91 98111 22334, 3BHK Sector 150 under 1.75 Cr"></textarea>
+      </div>
+
+      <div class="agent-schedule-grid" style="grid-template-columns:1fr 120px;">
+        <div class="field">
+          <label>Approved Template Name (Optional — 24h ke baad ke liye)</label>
+          <input id="revTemplateName" type="text" placeholder="e.g. buyer_followup_checkin" />
+        </div>
+        <div class="field">
+          <label>Lang Code</label>
+          <input id="revLangCode" type="text" value="en" placeholder="en / hi" />
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; align-items:center;">
+        <span class="muted" id="revStatsLine" style="font-size:12px;">0 leads staged</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="parseRevivalLeads()">👀 Preview Messages</button>
+          <button class="btn btn-primary btn-sm" onclick="sendRevivalCampaign()">📤 Send All via API</button>
+        </div>
+      </div>
+
+      <div id="revListSlot" style="max-height:36vh; overflow-y:auto; display:grid; gap:8px;"></div>
     </div>
   </div>
 
@@ -2801,6 +2850,102 @@
         if (btn) btn.style.display = 'none';
       }
       deferredInstallPrompt = null;
+    }
+
+    // ── Dead-Lead Revival Engine ────────────────────────────────────────
+    let revivalSampleCache = '';
+
+    async function openRevivalModal() {
+      openModal('revivalModal');
+      const res = await fetch('/api/revival');
+      if (!res.ok) return;
+      const data = await res.json();
+      revivalSampleCache = data.sampleCsv || '';
+      renderRevivalList(data.leads || [], data.stats || { total: 0, sent: 0, replied: 0, failed: 0 });
+    }
+
+    function loadSampleRevivalCsv() {
+      if (revivalSampleCache) {
+        document.getElementById('revCsvInput').value = revivalSampleCache;
+      }
+      parseRevivalLeads();
+    }
+
+    async function loadRevivalCsvFile(input) {
+      const f = input.files?.[0];
+      if (!f) return;
+      document.getElementById('revCsvInput').value = await f.text();
+      await parseRevivalLeads();
+    }
+
+    async function parseRevivalLeads() {
+      const rawText = document.getElementById('revCsvInput').value.trim();
+      if (!rawText) return showToast('Pehle CSV rows paste ya upload karein.');
+      const res = await fetch('/api/revival/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rawText }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        renderRevivalList(data.leads || [], data.stats || {});
+        showToast(`${data.stats?.total || 0} leads ready! ✅`);
+      } else {
+        showToast(data.error || 'Parse fail hua.');
+      }
+    }
+
+    function renderRevivalList(leads, stats) {
+      document.getElementById('revStatsLine').textContent =
+        `Total: ${stats.total || 0} • Sent: ${stats.sent || 0} • Replied: ${stats.replied || 0} • Failed: ${stats.failed || 0}`;
+      const slot = document.getElementById('revListSlot');
+      if (!leads.length) {
+        slot.innerHTML = `<p class="muted" style="text-align:center; padding:10px;">Abhi koi dead-lead batch nahi hai. Sample load karein ya CSV paste karein.</p>`;
+        return;
+      }
+      const badgeCls = { READY: 'at-AUTO_REMINDER', SENT: 'at-OBJECTION_MATCH', REPLIED: 'at-CLOSING_PUSH', FAILED: 'at-SILENCE_RESCUE' };
+      slot.innerHTML = leads.map(l => `
+        <div class="agent-item" style="padding:10px 12px;">
+          <div class="agent-item-top">
+            <div>
+              <strong style="font-size:13.5px;">${esc(l.name)}</strong>
+              <span class="muted" style="font-size:11.5px;"> • +${esc(l.phone)}</span>
+            </div>
+            <span class="agent-type ${badgeCls[l.status] || 'at-AUTO_REMINDER'}">${esc(l.status)}</span>
+          </div>
+          <div class="agent-draft" style="font-size:12px;">"${esc(l.draftMessage)}"</div>
+          ${l.statusDetail ? `<div class="muted" style="font-size:11px;">${esc(l.statusDetail)}</div>` : ''}
+          <div style="display:flex; gap:8px;">
+            <a href="${l.waUrl}" target="_blank" class="btn btn-soft btn-sm">💬 Free wa.me</a>
+          </div>
+        </div>`).join('');
+    }
+
+    async function sendRevivalCampaign() {
+      const templateName = document.getElementById('revTemplateName').value.trim();
+      const languageCode = document.getElementById('revLangCode').value.trim() || 'en';
+      showToast(templateName ? `Template '${templateName}' se send ho raha hai...` : 'WhatsApp API se send ho raha hai...');
+      const res = await fetch('/api/revival/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ templateName, languageCode }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        renderRevivalList(data.leads || [], data.stats || {});
+        showToast(`Done! Sent: ${data.sentCount}, Failed: ${data.failedCount}`);
+      } else {
+        showToast(data.error || 'Send fail hua.');
+      }
+    }
+
+    async function clearRevivalCampaign() {
+      const res = await fetch('/api/revival/clear', { method: 'POST' });
+      if (res.ok) {
+        document.getElementById('revCsvInput').value = '';
+        renderRevivalList([], { total: 0, sent: 0, replied: 0, failed: 0 });
+        showToast('Revival list cleared.');
+      }
     }
 
     // Restore tab from ?view= and handle ?shared=1 redirect from /share-target

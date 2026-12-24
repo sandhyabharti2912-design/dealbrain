@@ -1076,6 +1076,7 @@ export class DealBrainEngine {
           const updated = this.rebuildAndSaveThread(threadId, buyerName, (t) => {
             if (fromPhone && !t.phone) t.phone = fromPhone.startsWith("+") ? fromPhone : `+${fromPhone}`;
           });
+          if (fromPhone) this.markRevivalReplyByPhone(fromPhone);
           touchedThreads.push(updated);
         }
       }
@@ -2127,6 +2128,7 @@ export class DealBrainEngine {
       reportPhone: incoming.reportPhone ?? null,
       dailyReportsEnabled: incoming.dailyReportsEnabled ?? true,
       pinResetOtp: incoming.pinResetOtp ?? null,
+      revivalLeads: Array.isArray(incoming.revivalLeads) ? incoming.revivalLeads : [],
     };
   }
 
@@ -2215,6 +2217,43 @@ export class DealBrainEngine {
     this.data.appPinHash = hash;
     this.data.pinResetOtp = null;
     this.saveToDisk();
+  }
+
+  // ─── Dead-Lead Revival Campaign Helpers ────────────────────────────────────
+
+  public getRevivalLeads() {
+    return this.data.revivalLeads ?? [];
+  }
+
+  public setRevivalLeads(leads: import("./revival-engine.ts").RevivalLeadItem[]) {
+    this.data.revivalLeads = leads;
+    this.saveToDisk();
+  }
+
+  public markRevivalReplyByPhone(rawPhone: string) {
+    const digits = String(rawPhone || "").replace(/\D/g, "").slice(-10);
+    if (digits.length < 10 || !this.data.revivalLeads?.length) return;
+    let changed = false;
+    for (const l of this.data.revivalLeads) {
+      if (l.phone.slice(-10) === digits && l.status !== "REPLIED") {
+        l.status = "REPLIED";
+        l.statusDetail = "Buyer ne WhatsApp reply diya!";
+        l.repliedAtIso = new Date().toISOString();
+        changed = true;
+      }
+    }
+    if (changed) this.saveToDisk();
+  }
+
+  public getRevivalStats() {
+    const list = this.data.revivalLeads ?? [];
+    return {
+      total: list.length,
+      ready: list.filter((l) => l.status === "READY").length,
+      sent: list.filter((l) => l.status === "SENT" || l.status === "REPLIED").length,
+      replied: list.filter((l) => l.status === "REPLIED").length,
+      failed: list.filter((l) => l.status === "FAILED").length,
+    };
   }
 
   public getPinResetOtp() {

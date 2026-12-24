@@ -204,6 +204,7 @@ export interface DealBrainStoreData {
     expiresAtIso: string;
     attempts: number;
   } | null;
+  revivalLeads?: import("./revival-engine.ts").RevivalLeadItem[];
 }
 
 export type ToughPersonaId = "PRICE_SQUEEZER" | "SCHOOL_COMMUTE_SKEPTIC" | "BUILDER_TRUST_SKEPTIC";

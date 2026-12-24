@@ -12,7 +12,15 @@ import {
   loadRemoteStore,
   saveRemoteStore,
 } from "./supabase-store.ts";
-import { getWhatsAppApiStatus, sendWhatsAppTextMessage } from "./whatsapp-sender.ts";
+import {
+  parseDeadLeadsInput,
+  SAMPLE_DEAD_LEADS_CSV,
+} from "./revival-engine.ts";
+import {
+  getWhatsAppApiStatus,
+  sendWhatsAppTemplateMessage,
+  sendWhatsAppTextMessage,
+} from "./whatsapp-sender.ts";
 import type { DealBrainStoreData, StagingStyle, ToughPersonaId, VoiceVisitDraft } from "./types.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -23,7 +31,7 @@ const watchDir = isVercel ? path.join("/tmp", "whatsapp-inbox") : path.join(proj
 const publicDir = path.join(projectRoot, "public");
 const supabaseStoreKey = process.env.SUPABASE_STORE_KEY?.trim() || "primary";
 
-// Zero-dep .env loader (does not overwrite existing environment variables)
+// Zero-dep .env loader — MUST run BEFORE constructing DealBrainEngine so GROQ/GEMINI keys load!
 const envPath = path.join(projectRoot, ".env");
 if (fs.existsSync(envPath)) {
   for (const rawLine of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
@@ -476,6 +484,89 @@ export async function handleDealBrainRequest(
       }
       const result = await sendWhatsAppTextMessage({ to: body.to, text: body.text });
       return sendJson(res, result.sent ? 200 : 502, result);
+    }
+
+    // ─── Dead-Lead Revival Engine (CSV -> Template/Text -> Reply Tracking) ──
+    if (req.method === "GET" && pathname === "/api/revival") {
+      return sendJson(res, 200, {
+        leads: engine.getRevivalLeads(),
+        stats: engine.getRevivalStats(),
+        sampleCsv: SAMPLE_DEAD_LEADS_CSV,
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/revival/parse") {
+      const body = await readJsonBody<{ rawText?: string }>(req);
+      if (!body.rawText?.trim()) {
+        return sendJson(res, 400, { error: "CSV rows paste ya upload karein (Name, Phone, Requirement)." });
+      }
+      const parsedLeads = parseDeadLeadsInput(body.rawText);
+      if (parsedLeads.length === 0) {
+        return sendJson(res, 400, { error: "Koi valid lead row nahi mili. Format: Name, +9198..., Requirement" });
+      }
+      engine.setRevivalLeads(parsedLeads);
+      return sendJson(res, 200, {
+        leads: parsedLeads,
+        stats: engine.getRevivalStats(),
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/revival/send") {
+      const body = await readJsonBody<{
+        leadIds?: string[];
+        templateName?: string;
+        languageCode?: string;
+      }>(req);
+      const all = engine.getRevivalLeads();
+      const targetIds = body.leadIds?.length ? new Set(body.leadIds) : null;
+      const toSend = all.filter(
+        (l) => l.status !== "REPLIED" && l.status !== "SENT" && (!targetIds || targetIds.has(l.id)),
+      );
+      if (toSend.length === 0) {
+        return sendJson(res, 400, { error: "Send karne ke liye koi READY lead nahi hai." });
+      }
+
+      const tpl = body.templateName?.trim();
+      const lang = body.languageCode?.trim() || "en";
+      let sentCount = 0;
+      let failedCount = 0;
+
+      for (const lead of toSend.slice(0, 25)) {
+        const resSend = tpl
+          ? await sendWhatsAppTemplateMessage({
+              to: lead.phone,
+              templateName: tpl,
+              languageCode: lang,
+              bodyParams: [lead.name, lead.requirement],
+            })
+          : await sendWhatsAppTextMessage({ to: lead.phone, text: lead.draftMessage });
+
+        if (resSend.sent) {
+          lead.status = "SENT";
+          lead.messageId = resSend.messageId;
+          lead.sentAtIso = new Date().toISOString();
+          lead.statusDetail = resSend.reason;
+          sentCount += 1;
+        } else {
+          lead.status = "FAILED";
+          lead.statusDetail = resSend.reason;
+          failedCount += 1;
+        }
+      }
+
+      engine.setRevivalLeads(all);
+      return sendJson(res, 200, {
+        ok: true,
+        sentCount,
+        failedCount,
+        leads: all,
+        stats: engine.getRevivalStats(),
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/revival/clear") {
+      engine.setRevivalLeads([]);
+      return sendJson(res, 200, { ok: true, leads: [], stats: engine.getRevivalStats() });
     }
 
     if (req.method === "POST" && pathname === "/api/agent/actions/dismiss") {
