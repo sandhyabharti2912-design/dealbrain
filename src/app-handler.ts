@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -82,19 +82,54 @@ async function flushSupabaseIfDirty() {
   }
 }
 
-const accessPin = process.env.DEAL_BRAIN_PIN?.trim() || "";
+const envAccessPin = process.env.DEAL_BRAIN_PIN?.trim() || "";
 const sessionSecret = process.env.DEAL_BRAIN_SESSION_SECRET?.trim() || "dealbrain-local-session-secret";
 
-function signPinCookie(pin: string): string {
-  return createHmac("sha256", sessionSecret).update(`pin:${pin}`).digest("hex");
+function hashPin(pin: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const derived = scryptSync(pin, salt, 32).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+function verifyPinHash(pin: string, stored: string): boolean {
+  const parts = stored.split(":");
+  if (parts.length !== 2) return false;
+  const [salt, expectedHex] = parts;
+  const actualBuf = scryptSync(pin, salt, 32);
+  const expectedBuf = Buffer.from(expectedHex, "hex");
+  if (actualBuf.length !== expectedBuf.length) return false;
+  return timingSafeEqual(actualBuf, expectedBuf);
+}
+
+function getActivePinState(): { required: boolean; source: "APP" | "ENV" | "NONE"; marker: string } {
+  const appHash = engine.getAppPinHash();
+  if (appHash) return { required: true, source: "APP", marker: appHash };
+  if (envAccessPin) return { required: true, source: "ENV", marker: envAccessPin };
+  return { required: false, source: "NONE", marker: "" };
+}
+
+function verifySubmittedPin(pin: string): boolean {
+  const appHash = engine.getAppPinHash();
+  if (appHash) return verifyPinHash(pin, appHash);
+  if (envAccessPin) {
+    const a = Buffer.from(pin);
+    const b = Buffer.from(envAccessPin);
+    return a.length === b.length && timingSafeEqual(a, b);
+  }
+  return true;
+}
+
+function signAuthCookie(marker: string): string {
+  return createHmac("sha256", sessionSecret).update(`pin:${marker}`).digest("hex");
 }
 
 function isRequestAuthenticated(req: http.IncomingMessage): boolean {
-  if (!accessPin) return true;
+  const st = getActivePinState();
+  if (!st.required) return true;
   const cookieHeader = req.headers.cookie || "";
   const match = cookieHeader.match(/(?:^|;\s*)db_auth=([^;]+)/);
   if (!match) return false;
-  const expected = signPinCookie(accessPin);
+  const expected = signAuthCookie(st.marker);
   const actual = match[1].trim();
   if (expected.length !== actual.length) return false;
   return timingSafeEqual(Buffer.from(expected), Buffer.from(actual));
@@ -142,6 +177,7 @@ export async function handleDealBrainRequest(
 
     if (req.method === "GET" && pathname === "/api/health") {
       const sb = await checkSupabaseHealth();
+      const pinState = getActivePinState();
       return sendJson(res, 200, {
         service: "Deal Brain",
         version: "0.2.0-pilot",
@@ -149,7 +185,8 @@ export async function handleDealBrainRequest(
         storage: sb.configured ? "supabase" : "local-disk",
         supabaseOk: sb.ok,
         supabaseError: sb.error,
-        pinRequired: Boolean(accessPin),
+        pinRequired: pinState.required,
+        pinSource: pinState.source,
         authenticated: isRequestAuthenticated(req),
         aiEngine: engine.getActiveAiMode(),
         whatsappApiConfigured: getWhatsAppApiStatus().configured,
@@ -181,15 +218,54 @@ export async function handleDealBrainRequest(
 
     if (req.method === "POST" && pathname === "/api/auth/login") {
       const body = await readJsonBody<{ pin?: string }>(req);
-      if (!accessPin || body.pin === accessPin) {
-        const token = accessPin ? signPinCookie(accessPin) : "open";
+      const st = getActivePinState();
+      if (!st.required || (body.pin && verifySubmittedPin(body.pin.trim()))) {
+        const nextSt = getActivePinState();
+        const token = nextSt.required ? signAuthCookie(nextSt.marker) : "open";
+        const secureAttr = isVercel ? "; Secure" : "";
         res.writeHead(200, {
           "Content-Type": "application/json; charset=utf-8",
-          "Set-Cookie": `db_auth=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`,
+          "Set-Cookie": `db_auth=${token}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`,
         });
         return res.end(JSON.stringify({ ok: true }));
       }
       return sendJson(res, 401, { error: "Galat PIN. Dubara try karein." });
+    }
+
+    if (req.method === "POST" && pathname === "/api/auth/set-pin") {
+      if (!isRequestAuthenticated(req)) {
+        return sendJson(res, 401, { error: "PIN required", pinRequired: true });
+      }
+      const body = await readJsonBody<{ newPin?: string; currentPin?: string }>(req);
+      const st = getActivePinState();
+      if (st.required) {
+        if (!body.currentPin?.trim() || !verifySubmittedPin(body.currentPin.trim())) {
+          return sendJson(res, 403, { error: "Purana PIN galat hai." });
+        }
+      }
+      const newPin = (body.newPin ?? "").trim();
+      const secureAttr = isVercel ? "; Secure" : "";
+      if (!newPin) {
+        engine.setAppPinHash(null);
+        await flushSupabaseIfDirty();
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Set-Cookie": `db_auth=open; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=0`,
+        });
+        return res.end(JSON.stringify({ ok: true, pinRequired: Boolean(envAccessPin), message: "App PIN hata diya gaya." }));
+      }
+      if (!/^\d{4,8}$/.test(newPin)) {
+        return sendJson(res, 400, { error: "PIN 4 se 8 digits (sirf numbers) ka hona chahiye." });
+      }
+      const hashed = hashPin(newPin);
+      engine.setAppPinHash(hashed);
+      await flushSupabaseIfDirty();
+      const token = signAuthCookie(hashed);
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Set-Cookie": `db_auth=${token}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`,
+      });
+      return res.end(JSON.stringify({ ok: true, pinRequired: true, message: "App Lock PIN save ho gaya! 🔒" }));
     }
 
     if (req.method === "POST" && pathname === "/api/auth/logout") {

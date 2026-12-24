@@ -1862,7 +1862,17 @@ export class DealBrainEngine {
       deals: Array.isArray(incoming.deals) ? incoming.deals : [],
       rolePlaySessions: Array.isArray(incoming.rolePlaySessions) ? incoming.rolePlaySessions : [],
       agentActionLog: Array.isArray(incoming.agentActionLog) ? incoming.agentActionLog : [],
+      appPinHash: incoming.appPinHash ?? null,
     };
+  }
+
+  public getAppPinHash(): string | null {
+    return this.data.appPinHash ?? null;
+  }
+
+  public setAppPinHash(hash: string | null) {
+    this.data.appPinHash = hash;
+    this.saveToDisk();
   }
 
   public setPersistHook(fn: ((data: DealBrainStoreData) => void) | null) {

@@ -1219,6 +1219,33 @@
       <div class="card" style="display:grid; gap:12px;">
         <div class="row">
           <div>
+            <h3 class="section-title" style="font-size:16px;">🔒 App Lock PIN</h3>
+            <p class="muted" style="font-size:12px; margin-top:2px;">Apne buyers aur chats ko 4–8 digit PIN se lock rakhein (Supabase mein safe hash save hota hai).</p>
+          </div>
+          <span class="agent-badge" id="pinStatusBadge">Unlocked</span>
+        </div>
+
+        <div class="agent-schedule-grid" id="pinFieldsWrap" style="grid-template-columns:1fr 1fr;">
+          <div class="field" id="pinCurrentWrap" style="display:none;">
+            <label>Purana PIN</label>
+            <input id="pinCurrentInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" />
+          </div>
+          <div class="field">
+            <label>Naya PIN (4–8 digits)</label>
+            <input id="pinNewInput" type="password" inputmode="numeric" maxlength="8" placeholder="Jaise: 4829" />
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+          <button class="btn btn-danger btn-sm" id="pinRemoveBtn" style="display:none;" onclick="removeAppPin()">Remove PIN</button>
+          <button class="btn btn-sm" id="pinLockNowBtn" style="display:none;" onclick="lockAppNow()">🔒 Lock Now</button>
+          <button class="btn btn-primary btn-sm" onclick="saveAppPin()">Save PIN</button>
+        </div>
+      </div>
+
+      <div class="card" style="display:grid; gap:12px;">
+        <div class="row">
+          <div>
             <h3 class="section-title" style="font-size:16px;">⏰ Subah AI Super-Agent</h3>
             <p class="muted" style="font-size:12px; margin-top:2px;">WhatsApp (<code>.txt/.zip</code>) + Call Recording (<code>.mp3/.wav/.m4a</code>) + Email (<code>.eml</code>) ko roz subah merge karke agent actions banata hai.</p>
           </div>
@@ -1637,6 +1664,7 @@
           return;
         }
         closeModal('pinModal');
+        updatePinUi(Boolean(health.pinRequired));
 
         const res = await fetch('/api/state');
         const state = await res.json();
@@ -2324,6 +2352,75 @@
         out.textContent = `⚠️ ${data.reason || data.error || 'Send fail hua'}`;
         showToast('Send fail — message dekhein.');
       }
+    }
+
+    function updatePinUi(pinActive) {
+      const badge = document.getElementById('pinStatusBadge');
+      const curWrap = document.getElementById('pinCurrentWrap');
+      const remBtn = document.getElementById('pinRemoveBtn');
+      const lockBtn = document.getElementById('pinLockNowBtn');
+      if (!badge) return;
+      if (pinActive) {
+        badge.textContent = '🔒 Locked';
+        badge.style.background = 'var(--brand-soft)';
+        badge.style.color = 'var(--brand-hover)';
+        badge.style.borderColor = 'var(--brand-border)';
+        curWrap.style.display = 'block';
+        remBtn.style.display = 'inline-flex';
+        lockBtn.style.display = 'inline-flex';
+      } else {
+        badge.textContent = 'Unlocked';
+        badge.style.background = 'var(--warm-soft)';
+        badge.style.color = 'var(--warm)';
+        badge.style.borderColor = 'var(--warm-border)';
+        curWrap.style.display = 'none';
+        remBtn.style.display = 'none';
+        lockBtn.style.display = 'none';
+      }
+    }
+
+    async function saveAppPin() {
+      const newPin = document.getElementById('pinNewInput').value.trim();
+      const currentPin = document.getElementById('pinCurrentInput').value.trim();
+      if (!/^\d{4,8}$/.test(newPin)) return showToast('4 se 8 digits ka PIN daalein.');
+      const res = await fetch('/api/auth/set-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPin, currentPin }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('pinNewInput').value = '';
+        document.getElementById('pinCurrentInput').value = '';
+        updatePinUi(true);
+        showToast(data.message || 'PIN save ho gaya! 🔒');
+      } else {
+        showToast(data.error || 'PIN save nahi hua.');
+      }
+    }
+
+    async function removeAppPin() {
+      const currentPin = document.getElementById('pinCurrentInput').value.trim();
+      if (!currentPin) return showToast('Pehle "Purana PIN" daalein.');
+      const res = await fetch('/api/auth/set-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPin: '', currentPin }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('pinCurrentInput').value = '';
+        updatePinUi(false);
+        showToast(data.message || 'PIN hata diya gaya.');
+      } else {
+        showToast(data.error || 'PIN remove nahi hua.');
+      }
+    }
+
+    async function lockAppNow() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      openModal('pinModal');
+      showToast('App lock ho gayi 🔒');
     }
 
     async function clearAllChats() {
