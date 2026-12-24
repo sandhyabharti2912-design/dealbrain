@@ -2102,7 +2102,7 @@
         }
         closeModal('pinModal');
         updatePinUi(Boolean(health.pinRequired));
-        updateSaasUi(health.saasUser || null);
+        updateSaasUi(health.saasUser || null, Boolean(health.singleAgencyMode), Boolean(health.whatsappApiConfigured), Boolean(health.pinRequired));
 
         const res = await fetch('/api/state');
         const state = await res.json();
@@ -3042,12 +3042,24 @@
       }
     }
 
-    function updateSaasUi(user) {
+    function updateSaasUi(user, singleAgency = false, waLive = false, pinOn = false) {
       const badge = document.getElementById('saasPlanBadge');
       const loginLink = document.getElementById('saasLoginLink');
       const logoutBtn = document.getElementById('saasLogoutBtn');
       const subEl = document.getElementById('profSubText');
       if (!badge || !loginLink || !logoutBtn) return;
+
+      if (singleAgency) {
+        badge.textContent = waLive ? '🏢 Agency Workspace • WA Live' : '🏢 Agency Workspace';
+        badge.style.background = 'var(--brand-soft)';
+        badge.style.color = 'var(--brand-hover)';
+        badge.style.borderColor = 'var(--brand-border)';
+        if (subEl) subEl.textContent = 'DealBrain • Single-Agency Workspace';
+        loginLink.style.display = 'none';
+        logoutBtn.style.display = pinOn ? 'inline-flex' : 'none';
+        logoutBtn.textContent = '🔒 Lock';
+        return;
+      }
 
       if (user) {
         const msLeft = new Date(user.trialEndsAtIso).getTime() - Date.now();
@@ -3061,6 +3073,7 @@
         if (subEl) subEl.textContent = `${user.phoneMasked || ''} • Isolated Workspace`;
         loginLink.style.display = 'none';
         logoutBtn.style.display = 'inline-flex';
+        logoutBtn.textContent = 'Logout';
       } else {
         badge.textContent = 'Default Workspace';
         badge.style.background = '#eef2ff';
