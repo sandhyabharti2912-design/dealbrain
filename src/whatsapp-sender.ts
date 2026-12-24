@@ -7,11 +7,23 @@ export interface WhatsAppSendResult {
 }
 
 export function getWhatsAppApiConfig() {
-  const apiUrl = (process.env.WHATSAPP_API_URL || "https://graph.facebook.com").trim().replace(/\/+$/, "");
+  const apiUrl = (
+    process.env.WHATSAPP_API_URL ||
+    process.env.WHATSAPP_API_BASE_URL ||
+    "https://graph.facebook.com"
+  ).trim().replace(/\/+$/, "");
   const apiVersion = (process.env.WHATSAPP_API_VERSION || "v19.0").trim().replace(/^\/+|\/+$/g, "");
-  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim();
+  const phoneNumberId = (
+    process.env.WHATSAPP_PHONE_NUMBER_ID ||
+    process.env.WHATSAPP_PHONE_ID ||
+    ""
+  ).trim();
   const wabaId = (process.env.WHATSAPP_WABA_ID || "").trim();
-  const accessToken = (process.env.WHATSAPP_ACCESS_TOKEN || "").trim();
+  const accessToken = (
+    process.env.WHATSAPP_ACCESS_TOKEN ||
+    process.env.WHATSAPP_API_TOKEN ||
+    ""
+  ).trim();
 
   return { apiUrl, apiVersion, phoneNumberId, wabaId, accessToken };
 }
