@@ -206,13 +206,54 @@ export async function handleDealBrainRequest(
       }
       const actions = engine.getAgentActions();
       const briefing = engine.getDailyBriefing();
+      const cfg = engine.getReportConfig();
+      const reportText = engine.buildMorningWhatsAppReport();
+      let whatsappSent = false;
+      let whatsappDetail = "Report phone not configured or reports paused.";
+      if (cfg.dailyReportsEnabled && cfg.reportPhone) {
+        const sendRes = await sendWhatsAppTextMessage({ to: cfg.reportPhone, text: reportText });
+        whatsappSent = sendRes.sent;
+        whatsappDetail = sendRes.reason;
+      }
       return sendJson(res, 200, {
         ok: true,
+        type: "morning",
         ranAtIso: new Date().toISOString(),
         pendingAgentActions: actions.pendingCount,
         hotBuyers: briefing.hotBuyers.length,
         silenceAlerts: briefing.silenceAlerts.length,
         topBuyer: briefing.hotBuyers[0]?.buyerName ?? null,
+        whatsappSent,
+        whatsappDetail,
+        reportText,
+      });
+    }
+
+    // Vercel Daily Night Cron (30 15 * * * UTC = 09:00 PM IST)
+    if (req.method === "GET" && pathname === "/api/cron/night-report") {
+      const cronSecret = process.env.CRON_SECRET?.trim();
+      if (cronSecret) {
+        const auth = req.headers.authorization || "";
+        if (auth !== `Bearer ${cronSecret}`) {
+          return sendJson(res, 401, { error: "Unauthorized cron invocation" });
+        }
+      }
+      const cfg = engine.getReportConfig();
+      const reportText = engine.buildNightWhatsAppReport();
+      let whatsappSent = false;
+      let whatsappDetail = "Report phone not configured or reports paused.";
+      if (cfg.dailyReportsEnabled && cfg.reportPhone) {
+        const sendRes = await sendWhatsAppTextMessage({ to: cfg.reportPhone, text: reportText });
+        whatsappSent = sendRes.sent;
+        whatsappDetail = sendRes.reason;
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        type: "night",
+        ranAtIso: new Date().toISOString(),
+        whatsappSent,
+        whatsappDetail,
+        reportText,
       });
     }
 
@@ -397,9 +438,43 @@ export async function handleDealBrainRequest(
         whatsappVerifyToken?: string;
         geminiApiKey?: string;
         openaiApiKey?: string;
+        reportPhone?: string | null;
+        dailyReportsEnabled?: boolean;
       }>(req);
       engine.updateSettings(body);
       return sendJson(res, 200, { ok: true, aiEngine: engine.getActiveAiMode() });
+    }
+
+    // ─── Manual Preview & Send for Morning / Night Reports ──────────────────
+    if (req.method === "GET" && pathname === "/api/reports/preview") {
+      const type = url.searchParams.get("type") === "night" ? "night" : "morning";
+      const reportText =
+        type === "night"
+          ? engine.buildNightWhatsAppReport()
+          : engine.buildMorningWhatsAppReport();
+      return sendJson(res, 200, { type, reportText, ...engine.getReportConfig() });
+    }
+
+    if (req.method === "POST" && pathname === "/api/reports/send-now") {
+      const body = await readJsonBody<{ type?: "morning" | "night"; phone?: string }>(req);
+      const type = body.type === "night" ? "night" : "morning";
+      const cfg = engine.getReportConfig();
+      const targetPhone = body.phone?.trim() || cfg.reportPhone;
+      const reportText =
+        type === "night"
+          ? engine.buildNightWhatsAppReport()
+          : engine.buildMorningWhatsAppReport();
+
+      if (!targetPhone) {
+        return sendJson(res, 400, { error: "Report WhatsApp number daalein.", reportText });
+      }
+      const sendRes = await sendWhatsAppTextMessage({ to: targetPhone, text: reportText });
+      return sendJson(res, sendRes.sent ? 200 : 502, {
+        ok: sendRes.sent,
+        type,
+        reportText,
+        ...sendRes,
+      });
     }
 
     // Official Meta WhatsApp Business Cloud API Webhook Verification (GET)

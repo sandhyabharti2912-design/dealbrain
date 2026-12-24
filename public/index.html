@@ -1246,6 +1246,36 @@
       <div class="card" style="display:grid; gap:12px;">
         <div class="row">
           <div>
+            <h3 class="section-title" style="font-size:16px;">☀️🌙 Daily Morning &amp; Night Reports</h3>
+            <p class="muted" style="font-size:12px; margin-top:2px;">Roz subah <strong>8:30 AM</strong> aur raat <strong>9:00 PM</strong> aapke WhatsApp par automatic summary aayegi.</p>
+          </div>
+          <label style="display:flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700; cursor:pointer;">
+            <input type="checkbox" id="repEnabled" checked />
+            Active
+          </label>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+          <div class="field" style="flex:1; min-width:200px;">
+            <label>Aapka WhatsApp Number (+91...)</label>
+            <input id="repPhone" type="text" placeholder="9198xxxxxxxx" />
+          </div>
+          <button class="btn btn-sm" onclick="saveReportSettings()">Save</button>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-soft btn-sm" onclick="previewDailyReport('morning')">👀 Morning Preview</button>
+          <button class="btn btn-soft btn-sm" onclick="previewDailyReport('night')">👀 Night Preview</button>
+          <button class="btn btn-primary btn-sm" onclick="sendDailyReportNow('morning')">☀️ Send Morning Now</button>
+          <button class="btn btn-primary btn-sm" onclick="sendDailyReportNow('night')">🌙 Send Night Now</button>
+        </div>
+
+        <pre id="repPreviewBox" style="display:none; background:var(--wa-out); border:1px solid var(--brand-border); color:#064e3b; border-radius:11px; padding:12px 13px; font-family:inherit; font-size:12.5px; line-height:1.5; white-space:pre-wrap;"></pre>
+      </div>
+
+      <div class="card" style="display:grid; gap:12px;">
+        <div class="row">
+          <div>
             <h3 class="section-title" style="font-size:16px;">⏰ Subah AI Super-Agent</h3>
             <p class="muted" style="font-size:12px; margin-top:2px;">WhatsApp (<code>.txt/.zip</code>) + Call Recording (<code>.mp3/.wav/.m4a</code>) + Email (<code>.eml</code>) ko roz subah merge karke agent actions banata hai.</p>
           </div>
@@ -2436,6 +2466,52 @@
       document.getElementById('pStatMsgs').textContent = state.totalMessages || 0;
       const pendingRem = (state.reminders || []).filter(r => r.status !== 'DONE').length;
       document.getElementById('pStatRems').textContent = pendingRem;
+      if (document.getElementById('repPhone')) {
+        document.getElementById('repPhone').value = state.reportPhone || '';
+      }
+      if (document.getElementById('repEnabled')) {
+        document.getElementById('repEnabled').checked = state.dailyReportsEnabled !== false;
+      }
+    }
+
+    async function saveReportSettings() {
+      const reportPhone = document.getElementById('repPhone').value.trim();
+      const dailyReportsEnabled = document.getElementById('repEnabled').checked;
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reportPhone, dailyReportsEnabled }),
+      });
+      if (res.ok) {
+        showToast('Daily reports settings save ho gayi! ✅');
+        await loadState();
+      } else {
+        showToast('Save fail ho gaya.');
+      }
+    }
+
+    async function previewDailyReport(type) {
+      const box = document.getElementById('repPreviewBox');
+      box.style.display = 'block';
+      box.textContent = 'Loading preview...';
+      const res = await fetch(`/api/reports/preview?type=${type}`);
+      const data = await res.json();
+      box.textContent = data.reportText || 'Preview nahi mila.';
+    }
+
+    async function sendDailyReportNow(type) {
+      const phone = document.getElementById('repPhone').value.trim();
+      const box = document.getElementById('repPreviewBox');
+      box.style.display = 'block';
+      box.textContent = `Sending ${type} report...`;
+      const res = await fetch('/api/reports/send-now', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, phone }),
+      });
+      const data = await res.json();
+      box.textContent = (data.sent ? '✅ SENT TO WHATSAPP!\n\n' : `⚠️ ${data.reason || data.error}\n\n`) + (data.reportText || '');
+      showToast(data.sent ? `${type === 'morning' ? 'Morning' : 'Night'} report WhatsApp par gaya! ✅` : (data.reason || data.error || 'Send fail'));
     }
 
     async function saveProfile() {

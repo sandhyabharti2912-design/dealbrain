@@ -197,6 +197,8 @@ export interface DealBrainStoreData {
   rolePlaySessions?: RolePlaySession[];
   agentActionLog?: AgentActionLogEntry[];
   appPinHash?: string | null;
+  reportPhone?: string | null;
+  dailyReportsEnabled?: boolean;
 }
 
 export type ToughPersonaId = "PRICE_SQUEEZER" | "SCHOOL_COMMUTE_SKEPTIC" | "BUILDER_TRUST_SKEPTIC";

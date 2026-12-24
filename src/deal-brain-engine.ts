@@ -94,6 +94,8 @@ export class DealBrainEngine {
 
     return {
       brokerName: this.data.brokerName,
+      reportPhone: this.data.reportPhone ?? null,
+      dailyReportsEnabled: this.data.dailyReportsEnabled ?? true,
       consentAcceptedAtIso: this.data.consentAcceptedAtIso,
       leadPulseWebhookUrl: this.data.leadPulseWebhookUrl,
       whatsappVerifyToken: this.getWhatsAppVerifyToken(),
@@ -126,8 +128,16 @@ export class DealBrainEngine {
     whatsappVerifyToken?: string;
     geminiApiKey?: string;
     openaiApiKey?: string;
+    reportPhone?: string | null;
+    dailyReportsEnabled?: boolean;
   }) {
     if (opts.brokerName?.trim()) this.data.brokerName = opts.brokerName.trim();
+    if (opts.reportPhone !== undefined) {
+      this.data.reportPhone = opts.reportPhone?.trim() || null;
+    }
+    if (typeof opts.dailyReportsEnabled === "boolean") {
+      this.data.dailyReportsEnabled = opts.dailyReportsEnabled;
+    }
     if (opts.leadPulseWebhookUrl !== undefined) {
       this.data.leadPulseWebhookUrl = opts.leadPulseWebhookUrl.trim();
     }
@@ -2114,7 +2124,86 @@ export class DealBrainEngine {
       rolePlaySessions: Array.isArray(incoming.rolePlaySessions) ? incoming.rolePlaySessions : [],
       agentActionLog: Array.isArray(incoming.agentActionLog) ? incoming.agentActionLog : [],
       appPinHash: incoming.appPinHash ?? null,
+      reportPhone: incoming.reportPhone ?? null,
+      dailyReportsEnabled: incoming.dailyReportsEnabled ?? true,
     };
+  }
+
+  public getReportConfig(): { reportPhone: string | null; dailyReportsEnabled: boolean } {
+    return {
+      reportPhone: this.data.reportPhone ?? process.env.BROKER_REPORT_PHONE?.trim() ?? null,
+      dailyReportsEnabled: this.data.dailyReportsEnabled ?? true,
+    };
+  }
+
+  public buildMorningWhatsAppReport(appUrl = "https://dealbrain-six.vercel.app"): string {
+    const briefing = this.getDailyBriefing();
+    const actions = this.getAgentActions();
+    const pendingRems = this.data.reminders.filter((r) => r.status === "PENDING").length;
+    const topHot = briefing.hotBuyers.slice(0, 3);
+    const dateLabel = new Date().toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    });
+
+    const lines: string[] = [
+      `☀️ *DealBrain Morning Plan (${dateLabel})*`,
+      "",
+    ];
+
+    if (topHot.length > 0) {
+      lines.push(`🔥 *Aaj ke Top ${topHot.length} HOT Buyers:*`);
+      topHot.forEach((b, i) => {
+        lines.push(`${i + 1}. *${b.buyerName}* — ${b.callReason}`);
+      });
+    } else {
+      lines.push(`✅ Aaj koi urgent HOT buyer pending nahi hai.`);
+    }
+
+    lines.push("");
+    lines.push(`• Silence Alerts: *${briefing.silenceAlerts.length}*`);
+    lines.push(`• Pending Reminders: *${pendingRems}*`);
+    lines.push(`• Agent Tasks Ready: *${actions.pendingCount}*`);
+    lines.push("");
+    lines.push(`Open: ${appUrl}`);
+    return lines.join("\n");
+  }
+
+  public buildNightWhatsAppReport(appUrl = "https://dealbrain-six.vercel.app"): string {
+    const nowIstDate = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    const todayMsgs = this.data.messages.filter((m) => {
+      const d = new Date(m.sentAtIso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+      return d === nowIstDate;
+    });
+    const briefing = this.getDailyBriefing();
+    const pendingRems = this.data.reminders.filter((r) => r.status === "PENDING").length;
+    const topTomorrow = briefing.hotBuyers[0] ?? briefing.warmBuyers[0] ?? null;
+    const dateLabel = new Date().toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    });
+
+    const lines: string[] = [
+      `🌙 *DealBrain Night Summary (${dateLabel})*`,
+      "",
+      `• Aaj ke messages: *${todayMsgs.length}*`,
+      `• Total active buyers: *${this.data.threads.length}*`,
+      `• HOT buyers waiting: *${briefing.hotBuyers.length}*`,
+      `• Pending reminders: *${pendingRems}*`,
+    ];
+
+    if (topTomorrow) {
+      lines.push("");
+      lines.push(`🎯 *Kal subah #1 call:* *${topTomorrow.buyerName}*`);
+    }
+
+    lines.push("");
+    lines.push(`Good night! — ${appUrl}`);
+    return lines.join("\n");
   }
 
   public getAppPinHash(): string | null {
