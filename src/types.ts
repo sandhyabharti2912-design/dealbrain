@@ -53,6 +53,7 @@ export interface BuyerThread {
   callReason: string;
   signals: BuyerSignalSummary;
   syncedToLeadPulseAt: string | null;
+  assignedAgent?: string | null;
 }
 
 export interface CitationQuote {
@@ -199,6 +200,9 @@ export interface DealBrainStoreData {
   appPinHash?: string | null;
   reportPhone?: string | null;
   dailyReportsEnabled?: boolean;
+  teamAgents?: string[];
+  autoAssignRoundRobin?: boolean;
+  roundRobinCursor?: number;
   pinResetOtp?: {
     otpHash: string;
     expiresAtIso: string;

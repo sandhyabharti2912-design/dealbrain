@@ -96,6 +96,9 @@ export class DealBrainEngine {
       brokerName: this.data.brokerName,
       reportPhone: this.data.reportPhone ?? null,
       dailyReportsEnabled: this.data.dailyReportsEnabled ?? true,
+      teamAgents: this.getTeamConfig().teamAgents,
+      autoAssignRoundRobin: this.getTeamConfig().autoAssignRoundRobin,
+      agentBreakdown: this.getAgentBreakdown(),
       consentAcceptedAtIso: this.data.consentAcceptedAtIso,
       leadPulseWebhookUrl: this.data.leadPulseWebhookUrl,
       whatsappVerifyToken: this.getWhatsAppVerifyToken(),
@@ -1051,6 +1054,7 @@ export class DealBrainEngine {
           const displayTime = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${String(d.getFullYear()).slice(-2)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
           const threadId = this.findOrCreateThreadId(buyerName, null, fromPhone);
+          const isNewThread = !this.data.threads.some((t) => t.threadId === threadId);
           const existingSigs = this.getExistingMessageSignatures(threadId);
           const textWithPhone = fromPhone && !maskedText.includes(fromPhone) ? `${maskedText}` : maskedText;
           const sig = `${sentAt}|${buyerName}|${textWithPhone}`;
@@ -1075,6 +1079,10 @@ export class DealBrainEngine {
 
           const updated = this.rebuildAndSaveThread(threadId, buyerName, (t) => {
             if (fromPhone && !t.phone) t.phone = fromPhone.startsWith("+") ? fromPhone : `+${fromPhone}`;
+            if (isNewThread && !t.assignedAgent) {
+              const autoAgent = this.pickNextRoundRobinAgent();
+              if (autoAgent) t.assignedAgent = autoAgent;
+            }
           });
           if (fromPhone) this.markRevivalReplyByPhone(fromPhone);
           touchedThreads.push(updated);
@@ -1815,6 +1823,7 @@ export class DealBrainEngine {
     const rebuilt = buildBuyerThread(threadId, existing?.buyerName ?? buyerName, msgs);
     if (existing) {
       rebuilt.syncedToLeadPulseAt = existing.syncedToLeadPulseAt;
+      rebuilt.assignedAgent = existing.assignedAgent ?? null;
     }
     if (mutator) mutator(rebuilt);
 
@@ -2132,6 +2141,171 @@ export class DealBrainEngine {
     };
   }
 
+  // ─── Sales Agent Layer (Team Assignment, Round-Robin & Scoreboard) ──────────
+
+  public getTeamConfig(): { teamAgents: string[]; autoAssignRoundRobin: boolean; roundRobinCursor: number } {
+    return {
+      teamAgents: Array.isArray(this.data.teamAgents)
+        ? this.data.teamAgents.map((a) => String(a).trim()).filter(Boolean)
+        : [],
+      autoAssignRoundRobin: Boolean(this.data.autoAssignRoundRobin),
+      roundRobinCursor: Number(this.data.roundRobinCursor || 0),
+    };
+  }
+
+  public updateTeamConfig(opts: { teamAgents?: string[]; autoAssignRoundRobin?: boolean }) {
+    if (Array.isArray(opts.teamAgents)) {
+      const seen = new Set<string>();
+      const cleaned: string[] = [];
+      for (const raw of opts.teamAgents) {
+        const name = String(raw || "").trim().slice(0, 40);
+        if (!name) continue;
+        const key = name.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        cleaned.push(name);
+      }
+      this.data.teamAgents = cleaned.slice(0, 25);
+    }
+    if (typeof opts.autoAssignRoundRobin === "boolean") {
+      this.data.autoAssignRoundRobin = opts.autoAssignRoundRobin;
+    }
+    this.saveToDisk();
+    return {
+      ...this.getTeamConfig(),
+      agentBreakdown: this.getAgentBreakdown(),
+    };
+  }
+
+  public assignThreadAgent(threadId: string, agentName?: string | null): BuyerThread {
+    const thread = this.data.threads.find((t) => t.threadId === threadId);
+    if (!thread) throw new Error(`Thread ${threadId} not found.`);
+    const clean = (agentName ?? "").trim().slice(0, 40);
+    thread.assignedAgent = clean || null;
+    if (clean) {
+      const cfg = this.getTeamConfig();
+      if (!cfg.teamAgents.some((a) => a.toLowerCase() === clean.toLowerCase())) {
+        this.data.teamAgents = [...cfg.teamAgents, clean].slice(0, 25);
+      }
+    }
+    this.saveToDisk();
+    return thread;
+  }
+
+  private pickNextRoundRobinAgent(): string | null {
+    const cfg = this.getTeamConfig();
+    if (!cfg.autoAssignRoundRobin || cfg.teamAgents.length === 0) return null;
+    const idx = cfg.roundRobinCursor % cfg.teamAgents.length;
+    const chosen = cfg.teamAgents[idx];
+    this.data.roundRobinCursor = (idx + 1) % cfg.teamAgents.length;
+    return chosen;
+  }
+
+  public getAgentBreakdown(): Array<{
+    name: string;
+    isUnassigned: boolean;
+    total: number;
+    hot: number;
+    warm: number;
+    cold: number;
+    silent: number;
+    pendingReminders: number;
+  }> {
+    const cfg = this.getTeamConfig();
+    const map = new Map<
+      string,
+      {
+        name: string;
+        isUnassigned: boolean;
+        total: number;
+        hot: number;
+        warm: number;
+        cold: number;
+        silent: number;
+        pendingReminders: number;
+      }
+    >();
+
+    for (const agent of cfg.teamAgents) {
+      map.set(agent.toLowerCase(), {
+        name: agent,
+        isUnassigned: false,
+        total: 0,
+        hot: 0,
+        warm: 0,
+        cold: 0,
+        silent: 0,
+        pendingReminders: 0,
+      });
+    }
+
+    const nowMs = Date.now();
+    const threadToAgentKey = new Map<string, string>();
+    for (const t of this.data.threads) {
+      const rawAgent = t.assignedAgent?.trim();
+      const key = rawAgent ? rawAgent.toLowerCase() : "__unassigned__";
+      if (!map.has(key)) {
+        map.set(key, {
+          name: rawAgent || "Unassigned",
+          isUnassigned: !rawAgent,
+          total: 0,
+          hot: 0,
+          warm: 0,
+          cold: 0,
+          silent: 0,
+          pendingReminders: 0,
+        });
+      }
+      const bucket = map.get(key)!;
+      bucket.total += 1;
+      if (t.stage === "HOT") bucket.hot += 1;
+      else if (t.stage === "WARM") bucket.warm += 1;
+      else bucket.cold += 1;
+      const daysSilent = (nowMs - new Date(t.lastMessageAtIso).getTime()) / 86_400_000;
+      if (t.stage !== "COLD" && daysSilent >= 7) bucket.silent += 1;
+      threadToAgentKey.set(t.threadId, key);
+    }
+
+    for (const r of this.data.reminders) {
+      if (r.status === "DONE") continue;
+      const key = (r.threadId && threadToAgentKey.get(r.threadId)) || "__unassigned__";
+      const bucket = map.get(key);
+      if (bucket) bucket.pendingReminders += 1;
+    }
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.isUnassigned !== b.isUnassigned) return a.isUnassigned ? 1 : -1;
+      return b.hot - a.hot || b.total - a.total || a.name.localeCompare(b.name);
+    });
+  }
+
+  private getTeamScoreboardText(compact = false): string[] {
+    const cfg = this.getTeamConfig();
+    const hasAssigned = this.data.threads.some((t) => Boolean(t.assignedAgent?.trim()));
+    if (cfg.teamAgents.length === 0 && !hasAssigned) return [];
+    const rows = this.getAgentBreakdown().filter((r) => r.total > 0 || !r.isUnassigned);
+    if (rows.length === 0) return [];
+    if (compact) {
+      return [
+        rows
+          .slice(0, 4)
+          .map((r) => `${r.name}: ${r.hot}H/${r.total}`)
+          .join(", "),
+      ];
+    }
+    return [
+      "",
+      "👥 *Team Scoreboard:*",
+      ...rows.map((r) => {
+        const parts = [`${r.hot} HOT`];
+        if (r.silent > 0) parts.push(`${r.silent} Silent`);
+        if (r.pendingReminders > 0) parts.push(`${r.pendingReminders} Rem`);
+        if (r.total === 0) return `• ${r.name}: 0 buyers`;
+        return `• ${r.name}: ${parts.join(" • ")} (${r.total} total)`;
+      }),
+    ];
+  }
+
   public getReportConfig(): { reportPhone: string | null; dailyReportsEnabled: boolean } {
     return {
       reportPhone: this.data.reportPhone ?? process.env.BROKER_REPORT_PHONE?.trim() ?? null,
@@ -2169,6 +2343,7 @@ export class DealBrainEngine {
     lines.push(`• Silence Alerts: *${briefing.silenceAlerts.length}*`);
     lines.push(`• Pending Reminders: *${pendingRems}*`);
     lines.push(`• Agent Tasks Ready: *${actions.pendingCount}*`);
+    lines.push(...this.getTeamScoreboardText(false));
     lines.push("");
     lines.push(`Open: ${appUrl}`);
     return lines.join("\n");
@@ -2204,6 +2379,7 @@ export class DealBrainEngine {
       lines.push(`🎯 *Kal subah #1 call:* *${topTomorrow.buyerName}*`);
     }
 
+    lines.push(...this.getTeamScoreboardText(false));
     lines.push("");
     lines.push(`Good night! — ${appUrl}`);
     return lines.join("\n");
@@ -2224,7 +2400,8 @@ export class DealBrainEngine {
       topHot.length > 0
         ? topHot.map((b, i) => `${i + 1}. ${b.buyerName} (${b.callReason})`).join(" | ")
         : "No urgent HOT buyers pending";
-    const countsSummary = `Silence: ${briefing.silenceAlerts.length} | Reminders: ${pendingRems} | Tasks: ${actions.pendingCount}`;
+    const teamCompact = this.getTeamScoreboardText(true)[0];
+    const countsSummary = `Silence: ${briefing.silenceAlerts.length} | Reminders: ${pendingRems} | Tasks: ${actions.pendingCount}${teamCompact ? ` | Team: ${teamCompact}` : ""}`;
     return [dateLabel, topSummary, countsSummary, appUrl];
   }
 
@@ -2243,7 +2420,8 @@ export class DealBrainEngine {
       month: "short",
       timeZone: "Asia/Kolkata",
     });
-    const statsSummary = `Messages: ${todayMsgs.length} | Active: ${this.data.threads.length} | HOT: ${briefing.hotBuyers.length} | Reminders: ${pendingRems}`;
+    const teamCompact = this.getTeamScoreboardText(true)[0];
+    const statsSummary = `Messages: ${todayMsgs.length} | Active: ${this.data.threads.length} | HOT: ${briefing.hotBuyers.length} | Reminders: ${pendingRems}${teamCompact ? ` | Team: ${teamCompact}` : ""}`;
     const nextCall = topTomorrow ? topTomorrow.buyerName : "None scheduled";
     return [dateLabel, statsSummary, nextCall, appUrl];
   }

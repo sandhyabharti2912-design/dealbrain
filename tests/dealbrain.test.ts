@@ -493,3 +493,80 @@ test("12. WhatsApp approved template helper sends OTP & reports with sanitizatio
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("13. Sales Agent Layer assigns live WhatsApp leads via Round-Robin, keeps sticky owners, and builds team scoreboard", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dealbrain-team-"));
+  try {
+    const engine = new DealBrainEngine(tmpDir, {});
+    const cfg = engine.updateTeamConfig({
+      teamAgents: ["Rahul", "Priya", "Amit", "rahul"],
+      autoAssignRoundRobin: true,
+    });
+    assert.deepEqual(cfg.teamAgents, ["Rahul", "Priya", "Amit"]);
+
+    const sendLead = (waId: string, name: string, body: string, id: string) =>
+      engine.ingestMetaWhatsAppWebhook({
+        entry: [
+          {
+            changes: [
+              {
+                value: {
+                  contacts: [{ wa_id: waId, profile: { name } }],
+                  messages: [
+                    {
+                      id,
+                      from: waId,
+                      timestamp: String(Math.floor(Date.now() / 1000)),
+                      type: "text",
+                      text: { body },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      });
+
+    sendLead("919800000001", "Buyer One", "3BHK chahiye 1 Cr", "m1");
+    sendLead("919800000002", "Buyer Two", "2BHK chahiye 70 lakh", "m2");
+    sendLead("919800000003", "Buyer Three", "Villa chahiye 2 Cr", "m3");
+    sendLead("919800000004", "Buyer Four", "Plot chahiye 50 lakh", "m4");
+
+    const byName = (n: string) => engine.getStateSummary().threads.find((t) => t.buyerName === n)!;
+    assert.equal(byName("Buyer One").assignedAgent, "Rahul");
+    assert.equal(byName("Buyer Two").assignedAgent, "Priya");
+    assert.equal(byName("Buyer Three").assignedAgent, "Amit");
+    assert.equal(byName("Buyer Four").assignedAgent, "Rahul");
+
+    // Repeat message from Buyer One must keep sticky owner Rahul
+    sendLead("919800000001", "Buyer One", "Visit kal shaam 5 baje final", "m5");
+    assert.equal(byName("Buyer One").assignedAgent, "Rahul");
+
+    // Manual reassignment
+    engine.assignThreadAgent(byName("Buyer Two").threadId, "Amit");
+    assert.equal(byName("Buyer Two").assignedAgent, "Amit");
+
+    const breakdown = engine.getAgentBreakdown();
+    const rowOf = (n: string) => breakdown.find((r) => r.name === n)!;
+    assert.equal(rowOf("Rahul").total, 2);
+    assert.equal(rowOf("Amit").total, 2);
+    assert.equal(rowOf("Priya").total, 0);
+
+    const morning = engine.buildMorningWhatsAppReport();
+    const night = engine.buildNightWhatsAppReport();
+    assert.ok(morning.includes("Team Scoreboard:"));
+    assert.ok(morning.includes("Rahul:"));
+    assert.ok(night.includes("Team Scoreboard:"));
+    assert.ok(night.includes("Amit:"));
+
+    const mParams = engine.getMorningTemplateParams();
+    const nParams = engine.getNightTemplateParams();
+    assert.equal(mParams.length, 4);
+    assert.equal(nParams.length, 4);
+    assert.ok(mParams[2].includes("Team:"));
+    assert.ok(nParams[1].includes("Team:"));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

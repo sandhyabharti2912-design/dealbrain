@@ -1013,6 +1013,23 @@ export async function handleDealBrainRequest(
       return sendJson(res, 200, { ok: true, aiEngine: engine.getActiveAiMode() });
     }
 
+    // ─── Sales Agent Layer (Team Config & Buyer Assignment) ─────────────────
+    if (req.method === "GET" && pathname === "/api/team") {
+      return sendJson(res, 200, {
+        ...engine.getTeamConfig(),
+        agentBreakdown: engine.getAgentBreakdown(),
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/team/settings") {
+      const body = await readJsonBody<{
+        teamAgents?: string[];
+        autoAssignRoundRobin?: boolean;
+      }>(req);
+      const updated = engine.updateTeamConfig(body);
+      return sendJson(res, 200, { ok: true, ...updated });
+    }
+
     // ─── Manual Preview & Send for Morning / Night Reports ──────────────────
     if (req.method === "GET" && pathname === "/api/reports/preview") {
       const type = url.searchParams.get("type") === "night" ? "night" : "morning";
@@ -1175,6 +1192,22 @@ export async function handleDealBrainRequest(
       if (!body.phone?.trim()) return sendJson(res, 400, { error: "phone is required." });
       const thread = engine.updateThreadPhone(threadId, body.phone);
       return sendJson(res, 200, { thread });
+    }
+
+    if (
+      (req.method === "PATCH" || req.method === "POST") &&
+      pathname.startsWith("/api/threads/") &&
+      pathname.endsWith("/assign")
+    ) {
+      const threadId = pathname.split("/")[3];
+      const body = await readJsonBody<{ agentName?: string | null }>(req);
+      const thread = engine.assignThreadAgent(threadId, body.agentName ?? null);
+      return sendJson(res, 200, {
+        ok: true,
+        thread,
+        teamAgents: engine.getTeamConfig().teamAgents,
+        agentBreakdown: engine.getAgentBreakdown(),
+      });
     }
 
     if (req.method === "GET" && pathname.startsWith("/api/threads/") && pathname.endsWith("/messages")) {
