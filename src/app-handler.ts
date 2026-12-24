@@ -807,6 +807,8 @@ export async function handleDealBrainRequest(
       pathname === "/icon-512.png" ||
       pathname === "/icon-maskable-512.png" ||
       pathname === "/api/webhook/whatsapp" ||
+      pathname === "/api/ecosystem/lead" ||
+      pathname === "/api/ecosystem/booking-confirmed" ||
       pathname === "/api/saas/request-otp" ||
       pathname === "/api/saas/verify-otp" ||
       pathname === "/api/saas/login-pin" ||
@@ -1378,6 +1380,65 @@ export async function handleDealBrainRequest(
       return sendJson(res, deleted ? 200 : 404, { deleted });
     }
 
+    // ─── Ecosystem Bridge: Status, Settings & Inbound Lead/Booking Routes ───
+    const isEcosystemAuthorized = (): boolean => {
+      if (isRequestAuthenticated(req, engine)) return true;
+      const expected = process.env.ECOSYSTEM_SECRET?.trim();
+      if (!expected) return false;
+      const actual = String(req.headers["x-ecosystem-secret"] || "").trim();
+      if (!actual || actual.length !== expected.length) return false;
+      return timingSafeEqual(Buffer.from(expected), Buffer.from(actual));
+    };
+
+    if (req.method === "GET" && pathname === "/api/ecosystem/status") {
+      return sendJson(res, 200, engine.getEcosystemStatus());
+    }
+
+    if (req.method === "POST" && pathname === "/api/ecosystem/settings") {
+      const body = await readJsonBody<{
+        leadPulseWebhookUrl?: string;
+        builderPulseUrl?: string;
+        crmApiUrl?: string;
+        crmTenantSlug?: string;
+      }>(req);
+      return sendJson(res, 200, { ok: true, ...engine.updateEcosystemConfig(body) });
+    }
+
+    if (req.method === "POST" && pathname === "/api/ecosystem/lead") {
+      if (!isEcosystemAuthorized()) {
+        return sendJson(res, 401, { error: "Valid x-ecosystem-secret or PIN session required." });
+      }
+      const body = await readJsonBody<{
+        source?: string;
+        leadName?: string;
+        name?: string;
+        phone?: string;
+        leadPhone?: string;
+        email?: string;
+        channel?: "WHATSAPP" | "CALL" | "EMAIL";
+        message?: string;
+        rawInquiry?: string;
+        assignedAgent?: string;
+        sentAtIso?: string;
+      }>(req);
+      const msg = (body.message || body.rawInquiry || "").trim();
+      const leadName = (body.leadName || body.name || "").trim();
+      if (!leadName || !msg) {
+        return sendJson(res, 400, { error: "leadName and message (or rawInquiry) required." });
+      }
+      const result = engine.ingestEcosystemLead({
+        source: body.source || "LEADPULSE",
+        leadName,
+        phone: body.phone || body.leadPhone || null,
+        email: body.email || null,
+        channel: body.channel,
+        message: msg,
+        assignedAgent: body.assignedAgent || null,
+        sentAtIso: body.sentAtIso,
+      });
+      return sendJson(res, 200, result);
+    }
+
     // ─── Ecosystem: Push buyer to BuilderPulse ──────────────────────────────
     if (req.method === "POST" && pathname.startsWith("/api/threads/") && pathname.endsWith("/push-to-builder")) {
       const threadId = pathname.split("/")[3];
@@ -1392,6 +1453,9 @@ export async function handleDealBrainRequest(
 
     // ─── Ecosystem: Receive booking confirmation from BuilderPulse ──────────
     if (req.method === "POST" && pathname === "/api/ecosystem/booking-confirmed") {
+      if (!isEcosystemAuthorized()) {
+        return sendJson(res, 401, { error: "Valid x-ecosystem-secret or PIN session required." });
+      }
       const body = await readJsonBody<{
         threadId?: string;
         buyerName?: string;

@@ -691,3 +691,74 @@ test("15. GROQ_API_KEY activates GROQ mode in getActiveAiMode and synthesizes gr
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("16. Unified Ecosystem Bridge connects LeadPulse -> DealBrain -> BuilderPulse -> booking confirmation", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dealbrain-eco-"));
+  const origFetch = globalThis.fetch;
+  const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  try {
+    const engine = new DealBrainEngine(tmpDir, {});
+    engine.updateTeamConfig({ teamAgents: ["Rahul", "Priya"], autoAssignRoundRobin: true });
+    engine.updateEcosystemConfig({
+      leadPulseWebhookUrl: "https://mock-lp.test/api/ecosystem/bridge",
+      builderPulseUrl: "https://mock-bp.test",
+      crmApiUrl: "https://mock-crm.test",
+      crmTenantSlug: "zentrix",
+    });
+
+    // Inbound LeadPulse -> DealBrain (with PII scrubbing & Round-Robin assignment)
+    const inbound = engine.ingestEcosystemLead({
+      source: "LEADPULSE",
+      leadName: "Vikram Malhotra",
+      phone: "+919822211100",
+      channel: "CALL",
+      message: "3BHK Noida Sector 150 budget 1.3 Cr, PAN ABCDE1234F",
+    });
+    assert.equal(inbound.ok, true);
+    assert.equal(inbound.isNewThread, true);
+    assert.equal(inbound.thread.assignedAgent, "Rahul");
+    assert.equal(inbound.thread.ecosystemSource, "LEADPULSE");
+    assert.ok(inbound.totalRedacted >= 1);
+
+    // Outbound DealBrain -> LeadPulse & BuilderPulse
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      const u = String(url);
+      const body = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+      calls.push({ url: u, body });
+      if (u.includes("mock-bp.test")) {
+        return new Response(JSON.stringify({ leadId: "bp_lead_42" }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as typeof fetch;
+
+    const lpRes = await engine.syncThreadToLeadPulse(inbound.thread.threadId);
+    assert.equal(lpRes.remoteDelivered, true);
+    assert.equal(calls[0].url, "https://mock-lp.test/api/ecosystem/bridge");
+
+    const bpRes = await engine.pushToBuilderPulse(inbound.thread.threadId, { propertyTitle: "Apex Golf 3BHK" });
+    assert.equal(bpRes.ok, true);
+    assert.equal(bpRes.leadId, "bp_lead_42");
+    assert.equal(calls[1].url, "https://mock-bp.test/api/ecosystem/broker-lead");
+
+    // Auto-log booking confirmation
+    engine.logDeal({
+      buyerName: "Vikram Malhotra",
+      threadId: inbound.thread.threadId,
+      propertyTitle: "Apex Golf 3BHK",
+      locality: "Sector 150",
+      salePriceLakhs: 130,
+      agreedCommissionPct: 2,
+      builderOfferedCommissionPct: 2,
+      status: "REGISTERED",
+    });
+
+    const status = engine.getEcosystemStatus();
+    assert.equal(status.counts.inboundFromEcosystem, 1);
+    assert.equal(status.counts.syncedToLeadPulse, 1);
+    assert.equal(status.counts.pushedToBuilderPulse, 1);
+    assert.equal(status.counts.dealsLogged, 1);
+  } finally {
+    globalThis.fetch = origFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

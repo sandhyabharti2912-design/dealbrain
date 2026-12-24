@@ -101,11 +101,13 @@ export class DealBrainEngine {
       agentBreakdown: this.getAgentBreakdown(),
       consentAcceptedAtIso: this.data.consentAcceptedAtIso,
       leadPulseWebhookUrl: this.data.leadPulseWebhookUrl,
+      ecosystem: this.getEcosystemConfig(),
       whatsappVerifyToken: this.getWhatsAppVerifyToken(),
       totalMessages: this.data.messages.length,
       channelCounts,
       totalThreads: this.data.threads.length,
       totalReminders: this.data.reminders.length,
+      totalDeals: this.data.deals.length,
       totalPiiRedacted: this.data.messages.reduce((acc, m) => acc + m.piiRedactedCount, 0),
       aiEngine: this.getActiveAiMode(),
       threads: this.data.threads,
@@ -960,6 +962,10 @@ export class DealBrainEngine {
     const thread = this.data.threads.find((t) => t.threadId === threadId);
     if (!thread) throw new Error(`Thread ${threadId} not found.`);
 
+    const eco = this.getEcosystemConfig();
+    const targetUrl = eco.leadPulseWebhookUrl;
+    const ecoSecret = process.env.ECOSYSTEM_SECRET?.trim();
+
     const payload = {
       leadName: thread.buyerName,
       leadPhone: thread.phone ?? "+91 98000 00000",
@@ -968,37 +974,53 @@ export class DealBrainEngine {
       language: "hinglish",
       rawInquiry: `${thread.bhk ?? ""}BHK ${this.formatBudget(thread)} ${thread.localities.join(", ")} | ${thread.lastBuyerMessage}`.trim(),
       dealBrainSignals: {
+        threadId: thread.threadId,
         channels: thread.channels,
         stage: thread.stage,
         priorityScore: thread.callPriorityScore,
         hiddenObjections: thread.signals.hiddenObjections.map((o) => o.summaryLine),
         recommendedNextMessage: thread.signals.recommendedNextMessage,
+        bhk: thread.bhk,
+        budgetMinLakhs: thread.budgetMinLakhs,
+        budgetMaxLakhs: thread.budgetMaxLakhs,
+        localities: thread.localities,
+        brokerName: this.data.brokerName,
       },
     };
 
     let remoteDelivered = false;
-    let deliveryMessage = "Prepared LeadPulse payload (configure LeadPulse Webhook URL to push live).";
+    let deliveryMessage = "LeadPulse Webhook URL set nahi hai — Ecosystem Settings mein daalein.";
 
-    if (this.data.leadPulseWebhookUrl) {
+    if (targetUrl && /^https?:\/\//i.test(targetUrl)) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
       try {
-        const res = await fetch(this.data.leadPulseWebhookUrl, {
+        const res = await fetch(targetUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(ecoSecret ? { "x-ecosystem-secret": ecoSecret } : {}),
+          },
+          signal: controller.signal,
           body: JSON.stringify(payload),
         });
         remoteDelivered = res.ok;
         deliveryMessage = res.ok
-          ? `Synced live to LeadPulse (${res.status}).`
+          ? `Synced live to LeadPulse (${res.status}) ✅`
           : `LeadPulse returned HTTP ${res.status}.`;
       } catch (err) {
-        deliveryMessage = `LeadPulse webhook unreachable: ${err instanceof Error ? err.message : String(err)}`;
+        deliveryMessage = `LeadPulse unreachable: ${err instanceof Error ? err.message : String(err)}`;
+      } finally {
+        clearTimeout(timer);
       }
     }
 
-    thread.syncedToLeadPulseAt = new Date().toISOString();
-    this.saveToDisk();
+    if (remoteDelivered) {
+      thread.syncedToLeadPulseAt = new Date().toISOString();
+      this.saveToDisk();
+    }
 
-    return { synced: true, remoteDelivered, deliveryMessage, payload };
+    return { synced: true, remoteDelivered, deliveryMessage, payload, thread };
   }
 
   /**
@@ -1012,10 +1034,9 @@ export class DealBrainEngine {
       throw new Error("CRM sync ke liye buyer ka phone number zaroori hai.");
     }
 
-    const crmApiUrl = (
-      process.env.CRM_API_URL?.trim() || "https://zentrixcrm-server-production.up.railway.app"
-    ).replace(/\/+$/, "");
-    const tenantSlug = process.env.CRM_TENANT_SLUG?.trim() || "zentrix";
+    const eco = this.getEcosystemConfig();
+    const crmApiUrl = eco.crmApiUrl.replace(/\/+$/, "");
+    const tenantSlug = eco.crmTenantSlug;
 
     const payload = {
       name: thread.buyerName,
@@ -1905,6 +1926,9 @@ export class DealBrainEngine {
       rebuilt.syncedToLeadPulseAt = existing.syncedToLeadPulseAt;
       rebuilt.syncedToCrmAt = existing.syncedToCrmAt ?? null;
       rebuilt.crmEnquiryRef = existing.crmEnquiryRef ?? null;
+      rebuilt.pushedToBuilderPulseAt = existing.pushedToBuilderPulseAt ?? null;
+      rebuilt.builderPulseLeadId = existing.builderPulseLeadId ?? null;
+      rebuilt.ecosystemSource = existing.ecosystemSource ?? null;
       rebuilt.assignedAgent = existing.assignedAgent ?? null;
     }
     if (mutator) mutator(rebuilt);
@@ -2142,28 +2166,165 @@ export class DealBrainEngine {
     return `${t.budgetMinLakhs}-${t.budgetMaxLakhs}L`;
   }
 
-  // ─── Ecosystem Bridge: DealBrain → BuilderPulse ────────────────────────────
+  // ─── Ecosystem Bridge: Config, Inbound Leads & BuilderPulse ────────────────
+
+  public getEcosystemConfig() {
+    return {
+      leadPulseWebhookUrl: (
+        this.data.leadPulseWebhookUrl ||
+        process.env.LEADPULSE_WEBHOOK_URL?.trim() ||
+        ""
+      ).trim(),
+      builderPulseUrl: (
+        this.data.builderPulseUrl ||
+        process.env.BUILDER_PULSE_URL?.trim() ||
+        ""
+      )
+        .trim()
+        .replace(/\/+$/, ""),
+      crmApiUrl: (
+        this.data.crmApiUrl ||
+        process.env.CRM_API_URL?.trim() ||
+        "https://zentrixcrm-server-production.up.railway.app"
+      )
+        .trim()
+        .replace(/\/+$/, ""),
+      crmTenantSlug: (
+        this.data.crmTenantSlug ||
+        process.env.CRM_TENANT_SLUG?.trim() ||
+        "zentrix"
+      ).trim(),
+      secretConfigured: Boolean(process.env.ECOSYSTEM_SECRET?.trim()),
+    };
+  }
+
+  public updateEcosystemConfig(opts: {
+    leadPulseWebhookUrl?: string;
+    builderPulseUrl?: string;
+    crmApiUrl?: string;
+    crmTenantSlug?: string;
+  }) {
+    if (opts.leadPulseWebhookUrl !== undefined) {
+      this.data.leadPulseWebhookUrl = opts.leadPulseWebhookUrl.trim();
+    }
+    if (opts.builderPulseUrl !== undefined) {
+      this.data.builderPulseUrl = opts.builderPulseUrl.trim().replace(/\/+$/, "");
+    }
+    if (opts.crmApiUrl !== undefined && opts.crmApiUrl.trim()) {
+      this.data.crmApiUrl = opts.crmApiUrl.trim().replace(/\/+$/, "");
+    }
+    if (opts.crmTenantSlug !== undefined && opts.crmTenantSlug.trim()) {
+      this.data.crmTenantSlug = opts.crmTenantSlug.trim();
+    }
+    this.saveToDisk();
+    return this.getEcosystemStatus();
+  }
+
+  public getEcosystemStatus() {
+    const cfg = this.getEcosystemConfig();
+    const threads = this.data.threads;
+    return {
+      config: cfg,
+      counts: {
+        totalBuyers: threads.length,
+        syncedToCrm: threads.filter((t) => Boolean(t.syncedToCrmAt || t.crmEnquiryRef)).length,
+        syncedToLeadPulse: threads.filter((t) => Boolean(t.syncedToLeadPulseAt)).length,
+        pushedToBuilderPulse: threads.filter((t) => Boolean(t.pushedToBuilderPulseAt || t.builderPulseLeadId)).length,
+        inboundFromEcosystem: threads.filter((t) => Boolean(t.ecosystemSource)).length,
+        dealsLogged: this.data.deals.length,
+      },
+    };
+  }
+
+  public ingestEcosystemLead(input: {
+    source?: string;
+    leadName: string;
+    phone?: string | null;
+    email?: string | null;
+    channel?: InteractionChannel;
+    message: string;
+    assignedAgent?: string | null;
+    sentAtIso?: string;
+  }) {
+    const sourceTag = (input.source || "ECOSYSTEM").trim().toUpperCase();
+    const buyerName = input.leadName.trim() || "Ecosystem Lead";
+    const rawPhone = input.phone?.trim() || null;
+    const rawEmail = input.email?.trim() || null;
+    const channel: InteractionChannel =
+      input.channel === "CALL" || input.channel === "EMAIL" ? input.channel : "WHATSAPP";
+
+    const { maskedText, redactedCount } = scrubSensitivePii(input.message.trim());
+    const sentAt = input.sentAtIso ? new Date(input.sentAtIso).toISOString() : new Date().toISOString();
+    const d = new Date(sentAt);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const displayTime = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${String(d.getFullYear()).slice(-2)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+    const threadId = this.findOrCreateThreadId(buyerName, rawEmail, rawPhone);
+    const isNewThread = !this.data.threads.some((t) => t.threadId === threadId);
+    const existingSigs = this.getExistingMessageSignatures(threadId);
+    const taggedText = `[${sourceTag}] ${maskedText}`;
+    const sig = `${sentAt}|${buyerName}|${taggedText}`;
+
+    let importedMessages = 0;
+    if (!existingSigs.has(sig)) {
+      this.data.messages.push({
+        id: `msg_${randomUUID().slice(0, 10)}`,
+        threadId,
+        channel,
+        sender: buyerName,
+        isBroker: false,
+        sentAtIso: sentAt,
+        displayTime,
+        rawText: rawPhone ? `${input.message.trim()} (${rawPhone})` : input.message.trim(),
+        maskedText: taggedText,
+        isVoiceNotePlaceholder: false,
+        piiRedactedCount: redactedCount,
+      });
+      importedMessages = 1;
+    }
+
+    const thread = this.rebuildAndSaveThread(threadId, buyerName, (t) => {
+      if (rawPhone && !t.phone) t.phone = rawPhone;
+      if (rawEmail && !t.email) t.email = rawEmail;
+      if (!t.ecosystemSource) t.ecosystemSource = sourceTag;
+      if (input.assignedAgent?.trim()) {
+        t.assignedAgent = input.assignedAgent.trim();
+      } else if (isNewThread && !t.assignedAgent) {
+        const autoAgent = this.pickNextRoundRobinAgent();
+        if (autoAgent) t.assignedAgent = autoAgent;
+      }
+    });
+
+    if (rawPhone) this.markRevivalReplyByPhone(rawPhone);
+
+    return { ok: true, isNewThread, importedMessages, totalRedacted: redactedCount, thread };
+  }
 
   public async pushToBuilderPulse(
     threadId: string,
     opts: { builderPulseUrl?: string; propertyTitle?: string; execName?: string },
-  ): Promise<{ ok: boolean; leadId?: string; message: string }> {
+  ): Promise<{ ok: boolean; leadId?: string; message: string; thread?: BuyerThread }> {
     const thread = this.data.threads.find((t) => t.threadId === threadId);
     if (!thread) throw new Error(`Thread ${threadId} not found.`);
 
-    const targetUrl =
-      opts.builderPulseUrl?.trim() ||
-      process.env.BUILDER_PULSE_URL?.trim() ||
-      "http://localhost:3003";
+    const eco = this.getEcosystemConfig();
+    const targetUrl = (opts.builderPulseUrl?.trim() || eco.builderPulseUrl).replace(/\/+$/, "");
+    if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+      return {
+        ok: false,
+        message: "BuilderPulse URL set nahi hai — Ecosystem Settings mein daalein (e.g. https://builderpulse.example).",
+      };
+    }
 
     const budgetLabel =
       thread.budgetMaxLakhs ? `${thread.budgetMinLakhs ?? thread.budgetMaxLakhs}-${thread.budgetMaxLakhs}L` : "";
+    const ecoSecret = process.env.ECOSYSTEM_SECRET?.trim();
 
     const payload = {
       leadName: thread.buyerName,
       phone: thread.phone ?? "+91 98000 00000",
       source: `DealBrain_Broker`,
-      assignedExec: opts.execName ?? this.data.brokerName ?? "Broker",
+      assignedExec: opts.execName ?? thread.assignedAgent ?? this.data.brokerName ?? "Broker",
       message: [
         thread.lastBuyerMessage,
         thread.bhk ? `${thread.bhk}BHK chahiye.` : "",
@@ -2181,26 +2342,35 @@ export class DealBrainEngine {
       },
     };
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
     try {
       const res = await fetch(`${targetUrl}/api/ecosystem/broker-lead`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(ecoSecret ? { "x-ecosystem-secret": ecoSecret } : {}),
+        },
+        signal: controller.signal,
         body: JSON.stringify(payload),
       });
-      const json = (await res.json()) as { leadId?: string; message?: string };
+      const json = (await res.json().catch(() => ({}))) as { leadId?: string; message?: string; error?: string };
       if (res.ok) {
-        // Mark thread as pushed
-        const thread2 = this.data.threads.find((t) => t.threadId === threadId);
-        if (thread2) {
-          (thread2 as BuyerThread & { pushedToBuilderPulseAt?: string }).pushedToBuilderPulseAt =
-            new Date().toISOString();
-        }
+        thread.pushedToBuilderPulseAt = new Date().toISOString();
+        thread.builderPulseLeadId = json.leadId || "SENT";
         this.saveToDisk();
-        return { ok: true, leadId: json.leadId, message: `✅ ${thread.buyerName} BuilderPulse mein lead ban gaya!` };
+        return {
+          ok: true,
+          leadId: thread.builderPulseLeadId,
+          message: `✅ ${thread.buyerName} BuilderPulse mein lead ban gaya!`,
+          thread,
+        };
       }
-      return { ok: false, message: `BuilderPulse returned ${res.status}: ${json.message ?? "unknown error"}` };
+      return { ok: false, message: `BuilderPulse returned ${res.status}: ${json.message ?? json.error ?? "unknown error"}` };
     } catch (err) {
       return { ok: false, message: `BuilderPulse unreachable: ${err instanceof Error ? err.message : String(err)}` };
+    } finally {
+      clearTimeout(timer);
     }
   }
 

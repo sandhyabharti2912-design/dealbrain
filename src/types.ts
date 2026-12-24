@@ -55,6 +55,9 @@ export interface BuyerThread {
   syncedToLeadPulseAt: string | null;
   syncedToCrmAt?: string | null;
   crmEnquiryRef?: string | null;
+  pushedToBuilderPulseAt?: string | null;
+  builderPulseLeadId?: string | null;
+  ecosystemSource?: string | null;
   assignedAgent?: string | null;
 }
 
@@ -191,6 +194,9 @@ export interface DealBrainStoreData {
   brokerName: string;
   consentAcceptedAtIso: string | null;
   leadPulseWebhookUrl: string;
+  builderPulseUrl?: string;
+  crmApiUrl?: string;
+  crmTenantSlug?: string;
   whatsappVerifyToken?: string;
   messages: WhatsAppMessage[];
   threads: BuyerThread[];
