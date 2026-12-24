@@ -200,6 +200,10 @@
         <label id="otpLbl">6-Digit WhatsApp OTP</label>
         <input id="otpInput" type="text" inputmode="numeric" maxlength="6" placeholder="123456" style="text-align:center; font-size:20px; letter-spacing:0.25em;" />
       </div>
+      <div class="field" id="resetPinWrap" style="display:none;">
+        <label id="resetPinLbl">Set New PIN (4–8 digits)</label>
+        <input id="resetPinInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" style="text-align:center; font-size:18px; letter-spacing:0.2em;" />
+      </div>
       <button class="btn" id="verifyOtpBtn" onclick="verifyOtp()">✓ Verify &amp; Open My Workspace</button>
       <button class="btn btn-ghost" id="backPhoneBtn" onclick="backToPhone()">← Number badlein</button>
     </div>
@@ -243,7 +247,9 @@
         pinPhoneLbl: 'WhatsApp Number',
         pinLbl: '4–8 Digit App PIN',
         pinBtn: '🔓 Login with PIN',
-        forgotPin: 'Forgot PIN? WhatsApp OTP use karein',
+        forgotPin: 'Forgot PIN? WhatsApp OTP se reset karein',
+        resetPinLbl: 'Naya PIN Set Karein (4–8 digits)',
+        resetBtn: '✓ Reset PIN & Login',
         backWelcome: '← Pricing & Features',
         errPhone: 'WhatsApp number daalein.',
         sending: 'WhatsApp par OTP bhej rahe hain...',
@@ -273,7 +279,9 @@
         pinPhoneLbl: 'WhatsApp Number',
         pinLbl: '4–8 Digit App PIN',
         pinBtn: '🔓 Login with PIN',
-        forgotPin: 'Forgot PIN? Use WhatsApp OTP',
+        forgotPin: 'Forgot PIN? Reset via WhatsApp OTP',
+        resetPinLbl: 'Set New PIN (4–8 digits)',
+        resetBtn: '✓ Reset PIN & Login',
         backWelcome: '← Pricing & Features',
         errPhone: 'Please enter your WhatsApp number.',
         sending: 'Sending OTP on WhatsApp...',
@@ -291,6 +299,7 @@
     let currentLang = 'hinglish';
     let currentPhone = '';
     let currentMode = 'otp';
+    let isForgotReset = false;
 
     function t(k) { return (LOGIN_COPY[currentLang] || LOGIN_COPY.hinglish)[k] || k; }
 
@@ -311,7 +320,8 @@
       document.getElementById('phoneInput').placeholder = t('phonePh');
       document.getElementById('sendOtpBtn').textContent = t('sendBtn');
       document.getElementById('otpLbl').textContent = t('otpLbl');
-      document.getElementById('verifyOtpBtn').textContent = t('verifyBtn');
+      document.getElementById('resetPinLbl').textContent = t('resetPinLbl');
+      document.getElementById('verifyOtpBtn').textContent = isForgotReset ? t('resetBtn') : t('verifyBtn');
       document.getElementById('backPhoneBtn').textContent = t('backPhone');
       document.getElementById('pinPhoneLbl').textContent = t('pinPhoneLbl');
       document.getElementById('pinPhoneInput').placeholder = t('phonePh');
@@ -323,8 +333,13 @@
       backLink.href = `/welcome?lang=${currentLang}`;
     }
 
-    function switchMode(mode) {
+    function switchMode(mode, keepForgot = false) {
       currentMode = mode === 'pin' ? 'pin' : 'otp';
+      if (!keepForgot) {
+        isForgotReset = false;
+        document.getElementById('resetPinWrap').style.display = 'none';
+        document.getElementById('verifyOtpBtn').textContent = t('verifyBtn');
+      }
       document.getElementById('mtOtp').classList.toggle('active', currentMode === 'otp');
       document.getElementById('mtPin').classList.toggle('active', currentMode === 'pin');
       document.getElementById('stepPhone').style.display = currentMode === 'otp' ? 'grid' : 'none';
@@ -347,8 +362,14 @@
 
     function forgotPinSwitch() {
       const p = document.getElementById('pinPhoneInput').value.trim();
-      switchMode('otp');
+      isForgotReset = true;
+      switchMode('otp', true);
       if (p) document.getElementById('phoneInput').value = p;
+      document.getElementById('resetPinWrap').style.display = 'block';
+      document.getElementById('verifyOtpBtn').textContent = t('resetBtn');
+      setStatus(currentLang === 'en'
+        ? 'Enter your WhatsApp number to get a reset OTP.'
+        : 'PIN reset OTP ke liye apna WhatsApp number daalein.');
     }
 
     function setStatus(msg, isErr = false) {
@@ -381,12 +402,14 @@
     async function verifyOtp() {
       const otp = document.getElementById('otpInput').value.trim();
       const name = document.getElementById('nameInput').value.trim();
+      const newPin = isForgotReset ? document.getElementById('resetPinInput').value.trim() : '';
       if (!/^\d{6}$/.test(otp)) return setStatus(t('errOtp'), true);
+      if (isForgotReset && !/^\d{4,8}$/.test(newPin)) return setStatus(t('errPin'), true);
       setStatus(t('verifying'));
       const res = await fetch('/api/saas/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: currentPhone, otp, name }),
+        body: JSON.stringify({ phone: currentPhone, otp, name, ...(newPin ? { newPin } : {}) }),
       });
       const data = await res.json();
       if (res.ok) {

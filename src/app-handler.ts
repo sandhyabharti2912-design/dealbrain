@@ -270,39 +270,74 @@ export async function handleDealBrainRequest(
     }
 
     if (req.method === "POST" && pathname === "/api/saas/verify-otp") {
-      const body = await readJsonBody<{ phone?: string; otp?: string; name?: string }>(req);
+      const body = await readJsonBody<{ phone?: string; otp?: string; name?: string; newPin?: string }>(req);
       const normPhone = normalizeWhatsAppNumber(body.phone);
       const otp = (body.otp ?? "").trim();
+      const newPin = (body.newPin ?? "").trim();
       if (!normPhone) return sendJson(res, 400, { error: "Valid WhatsApp number zaroori hai." });
       if (!/^\d{6}$/.test(otp)) return sendJson(res, 400, { error: "6-digit OTP daalein." });
+      if (newPin && !/^\d{4,8}$/.test(newPin)) {
+        return sendJson(res, 400, { error: "Naya PIN 4 se 8 digits ka hona chahiye." });
+      }
 
       const check = await verifyAndConsumeLoginOtp(normPhone, otp);
       if (!check.ok) {
         return sendJson(res, 401, { error: check.error || "Galat OTP." });
       }
 
-      const user = await upsertSaaSUser(normPhone, body.name || check.name);
-      const userWs = getWorkspaceEntry(user.workspaceKey);
+      const secureAttr = isVercel ? "; Secure" : "";
+
+      // Check isolated multi-tenant workspace ws_<phone> first
+      const userWs = getWorkspaceEntry(`ws_${normPhone}`);
       await ensureHydratedFromSupabase(userWs);
+      const wsPinHash = userWs.engine.getAppPinHash();
+
+      // If resetting PIN for an owner whose PIN & reportPhone live on defaultWorkspace (and no ws_<phone> PIN exists)
+      if (newPin && !wsPinHash) {
+        await ensureHydratedFromSupabase(defaultWorkspace);
+        const defHash = defaultWorkspace.engine.getAppPinHash();
+        const defPhone = normalizeWhatsAppNumber(defaultWorkspace.engine.getReportConfig().reportPhone);
+        if (defHash && defPhone && defPhone === normPhone) {
+          const hashed = hashPin(newPin);
+          defaultWorkspace.engine.setAppPinHash(hashed);
+          await flushSupabaseIfDirty(defaultWorkspace);
+          res.writeHead(200, {
+            "Content-Type": "application/json; charset=utf-8",
+            "Set-Cookie": [
+              `db_ws=; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=0`,
+              `db_auth=${signAuthCookie(hashed)}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`,
+            ],
+          });
+          return res.end(JSON.stringify({ ok: true, workspace: "default", pinUpdated: true }));
+        }
+      }
+
+      const user = await upsertSaaSUser(normPhone, body.name || check.name);
       const summary = userWs.engine.getStateSummary();
       if (!summary.reportPhone || summary.brokerName === "You") {
         userWs.engine.updateSettings({
           brokerName: user.name,
           reportPhone: user.phone,
         });
-        await flushSupabaseIfDirty(userWs);
       }
 
-      const secureAttr = isVercel ? "; Secure" : "";
+      let authCookieHeader = `db_auth=; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=0`;
+      if (newPin) {
+        const hashed = hashPin(newPin);
+        userWs.engine.setAppPinHash(hashed);
+        authCookieHeader = `db_auth=${signAuthCookie(hashed)}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`;
+      }
+      await flushSupabaseIfDirty(userWs);
+
       const wsToken = signWorkspaceToken(user.phone, sessionSecret);
       res.writeHead(200, {
         "Content-Type": "application/json; charset=utf-8",
         "Set-Cookie": [
           `db_ws=${wsToken}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=2592000`,
-          `db_auth=; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=0`,
+          authCookieHeader,
         ],
       });
-      return res.end(JSON.stringify({ ok: true, user }));
+      return res.end(JSON.stringify({ ok: true, workspace: "multi-tenant", user, pinUpdated: Boolean(newPin) }));
     }
 
     if (req.method === "POST" && pathname === "/api/saas/login-pin") {
