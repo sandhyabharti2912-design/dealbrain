@@ -224,6 +224,11 @@ async function readJsonBody<T>(req: http.IncomingMessage): Promise<T> {
   return (raw ? JSON.parse(raw) : {}) as T;
 }
 
+function isSingleAgencyMode(): boolean {
+  const raw = (process.env.SINGLE_AGENCY_MODE ?? "").trim().toLowerCase();
+  return raw !== "false" && raw !== "0" && raw !== "no";
+}
+
 export async function handleDealBrainRequest(
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -235,7 +240,8 @@ export async function handleDealBrainRequest(
     url.searchParams.delete("__path");
   }
   const pathname = url.pathname;
-  const saasPhone = getAuthenticatedSaasPhone(req);
+  const singleAgency = isSingleAgencyMode();
+  const saasPhone = singleAgency ? null : getAuthenticatedSaasPhone(req);
   const activeWs = saasPhone ? getWorkspaceEntry(`ws_${saasPhone}`) : defaultWorkspace;
   const engine = activeWs.engine;
 
@@ -353,7 +359,43 @@ export async function handleDealBrainRequest(
 
       const secureAttr = isVercel ? "; Secure" : "";
 
-      // Check isolated multi-tenant workspace ws_<phone> first
+      // Single-Agency Mode: always log in / reset PIN into the unified `primary` agency workspace
+      if (singleAgency) {
+        await ensureHydratedFromSupabase(defaultWorkspace);
+        const summary = defaultWorkspace.engine.getStateSummary();
+        if (!summary.reportPhone || (body.name && summary.brokerName === "You")) {
+          defaultWorkspace.engine.updateSettings({
+            brokerName: body.name || check.name || summary.brokerName,
+            reportPhone: summary.reportPhone || normPhone,
+          });
+        }
+
+        let authCookieHeader = `db_auth=; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=0`;
+        if (newPin) {
+          const hashed = hashPin(newPin);
+          defaultWorkspace.engine.setAppPinHash(hashed);
+          authCookieHeader = `db_auth=${signAuthCookie(hashed)}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`;
+        } else {
+          const pinSt = getActivePinState(defaultWorkspace.engine);
+          if (pinSt.required) {
+            authCookieHeader = `db_auth=${signAuthCookie(pinSt.marker)}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`;
+          }
+        }
+        await flushSupabaseIfDirty(defaultWorkspace);
+
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Set-Cookie": [
+            `db_ws=; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=0`,
+            authCookieHeader,
+          ],
+        });
+        return res.end(
+          JSON.stringify({ ok: true, workspace: "default", singleAgency: true, pinUpdated: Boolean(newPin) }),
+        );
+      }
+
+      // Multi-Tenant Mode: check isolated workspace ws_<phone> first
       const userWs = getWorkspaceEntry(`ws_${normPhone}`);
       await ensureHydratedFromSupabase(userWs);
       const wsPinHash = userWs.engine.getAppPinHash();
@@ -415,32 +457,34 @@ export async function handleDealBrainRequest(
 
       const secureAttr = isVercel ? "; Secure" : "";
 
-      // 1. Check isolated multi-tenant workspace ws_<phone>
-      const userWs = getWorkspaceEntry(`ws_${normPhone}`);
-      await ensureHydratedFromSupabase(userWs);
-      const wsPinHash = userWs.engine.getAppPinHash();
-      if (wsPinHash) {
-        if (!verifyPinHash(pin, wsPinHash)) {
-          return sendJson(res, 401, { error: "Galat PIN. Dubara try karein ya OTP se login karein." });
+      // 1. In Multi-Tenant Mode, check isolated workspace ws_<phone> first
+      if (!singleAgency) {
+        const userWs = getWorkspaceEntry(`ws_${normPhone}`);
+        await ensureHydratedFromSupabase(userWs);
+        const wsPinHash = userWs.engine.getAppPinHash();
+        if (wsPinHash) {
+          if (!verifyPinHash(pin, wsPinHash)) {
+            return sendJson(res, 401, { error: "Galat PIN. Dubara try karein ya OTP se login karein." });
+          }
+          const user = await upsertSaaSUser(normPhone);
+          const wsToken = signWorkspaceToken(normPhone, sessionSecret);
+          const authToken = signAuthCookie(wsPinHash);
+          res.writeHead(200, {
+            "Content-Type": "application/json; charset=utf-8",
+            "Set-Cookie": [
+              `db_ws=${wsToken}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=2592000`,
+              `db_auth=${authToken}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`,
+            ],
+          });
+          return res.end(JSON.stringify({ ok: true, workspace: "multi-tenant", user }));
         }
-        const user = await upsertSaaSUser(normPhone);
-        const wsToken = signWorkspaceToken(normPhone, sessionSecret);
-        const authToken = signAuthCookie(wsPinHash);
-        res.writeHead(200, {
-          "Content-Type": "application/json; charset=utf-8",
-          "Set-Cookie": [
-            `db_ws=${wsToken}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=2592000`,
-            `db_auth=${authToken}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`,
-          ],
-        });
-        return res.end(JSON.stringify({ ok: true, workspace: "multi-tenant", user }));
       }
 
-      // 2. Fallback: allow returning owner who set PIN on the default workspace with matching reportPhone
+      // 2. Unified Single-Agency (or fallback default workspace): verify against `primary`
       await ensureHydratedFromSupabase(defaultWorkspace);
       const defHash = defaultWorkspace.engine.getAppPinHash();
       const defPhone = normalizeWhatsAppNumber(defaultWorkspace.engine.getReportConfig().reportPhone);
-      if (defHash && defPhone && defPhone === normPhone) {
+      if (defHash && (singleAgency ? (!defPhone || defPhone === normPhone) : (defPhone && defPhone === normPhone))) {
         if (!verifyPinHash(pin, defHash)) {
           return sendJson(res, 401, { error: "Galat PIN. Dubara try karein." });
         }
@@ -452,7 +496,7 @@ export async function handleDealBrainRequest(
             `db_auth=${authToken}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`,
           ],
         });
-        return res.end(JSON.stringify({ ok: true, workspace: "default" }));
+        return res.end(JSON.stringify({ ok: true, workspace: "default", singleAgency }));
       }
 
       return sendJson(res, 404, {
@@ -461,8 +505,13 @@ export async function handleDealBrainRequest(
     }
 
     if (req.method === "GET" && pathname === "/api/saas/me") {
-      if (!saasPhone) {
-        return sendJson(res, 200, { loggedIn: false, user: null, workspaceKey: "primary" });
+      if (singleAgency || !saasPhone) {
+        return sendJson(res, 200, {
+          loggedIn: singleAgency ? isRequestAuthenticated(req, defaultWorkspace.engine) : false,
+          user: null,
+          workspaceKey: "primary",
+          singleAgency,
+        });
       }
       const user = await getSaaSUser(saasPhone);
       return sendJson(res, 200, {
@@ -495,7 +544,8 @@ export async function handleDealBrainRequest(
         storage: sb.configured ? "supabase" : "local-disk",
         supabaseOk: sb.ok,
         supabaseError: sb.error,
-        workspaceMode: saasPhone ? "multi-tenant" : "default",
+        workspaceMode: singleAgency ? "single-agency" : saasPhone ? "multi-tenant" : "default",
+        singleAgencyMode: singleAgency,
         saasUser: saasUser
           ? {
               name: saasUser.name,
