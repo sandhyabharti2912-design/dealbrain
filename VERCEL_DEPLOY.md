@@ -58,15 +58,17 @@ Free-form WhatsApp messages sirf 24h customer window mein deliver hote hain. **O
    ```
    *(Meta `AUTHENTICATION` template mein Copy-Code URL button hota hai — `WHATSAPP_OTP_TEMPLATE_HAS_BUTTON=true` set karein. Approved ID: `6b2cf1643172006ea643752f`.)*
 
-2. **Morning Plan Template** (`WHATSAPP_MORNING_TEMPLATE_NAME=dealbrain_morning_plan`, Language: `en`, Category: `UTILITY`)
+2. **Morning Plan Template** (`WHATSAPP_MORNING_TEMPLATE_NAME=dealbrain_morning_plan`, Language: `en`, Category: `MARKETING` — Meta reclassified from `UTILITY` upon approval)
    ```text
    DealBrain Morning Plan ({{1}}): Top HOT buyers — {{2}}. Summary: {{3}}. Open: {{4}} in DealBrain.
    ```
+   *(Approved ID: `6b2cf0cb97ac2fe035b23cd7`.)*
 
 3. **Night Summary Template** (`WHATSAPP_NIGHT_TEMPLATE_NAME=dealbrain_night_summary`, Language: `en`, Category: `UTILITY`)
    ```text
    DealBrain Night Summary ({{1}}): {{2}}. Top call for tomorrow morning: {{3}}. Open: {{4}} in DealBrain.
    ```
+   *(Approved ID: `6b2cf11a3bc4aa7f1fdc8483`.)*
 
 Vercel Environment Variables mein set karo:
 - `WHATSAPP_TEMPLATE_LANG=en`

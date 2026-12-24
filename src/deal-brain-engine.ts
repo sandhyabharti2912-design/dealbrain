@@ -115,7 +115,8 @@ export class DealBrainEngine {
     };
   }
 
-  public getActiveAiMode(): "GEMINI" | "OPENAI" | "LOCAL_HYBRID" {
+  public getActiveAiMode(): "GROQ" | "GEMINI" | "OPENAI" | "LOCAL_HYBRID" {
+    if (this.llmConfig.groqApiKey) return "GROQ";
     if (this.llmConfig.geminiApiKey) return "GEMINI";
     if (this.llmConfig.openaiApiKey) return "OPENAI";
     return "LOCAL_HYBRID";
@@ -1792,7 +1793,7 @@ export class DealBrainEngine {
     let engineUsed: PersonalizedPitchScript["engineUsed"] = "LOCAL_HYBRID";
 
     // Optional LLM polish grounded strictly in extracted quotes
-    if (this.llmConfig.geminiApiKey || this.llmConfig.openaiApiKey) {
+    if (this.llmConfig.groqApiKey || this.llmConfig.geminiApiKey || this.llmConfig.openaiApiKey) {
       const llm = await this.tryLlmSynthesize(
         `Write a warm, natural 30-second (55-70 words) spoken Hinglish voice-note script for ${thread.buyerName} referencing ONLY their actual quotes (${hookText}) and this property: ${propLabel}. End by asking for a visit at ${visitSlot}.`,
         [thread],
@@ -1984,7 +1985,7 @@ export class DealBrainEngine {
     question: string,
     threads: BuyerThread[],
     messages: WhatsAppMessage[],
-  ): Promise<{ mode: "GEMINI" | "OPENAI"; answer: string } | null> {
+  ): Promise<{ mode: "GROQ" | "GEMINI" | "OPENAI"; answer: string } | null> {
     const validIds = new Set(messages.map((m) => m.id));
     if (validIds.size === 0) return null;
 
@@ -2005,6 +2006,40 @@ export class DealBrainEngine {
       `Question: ${question}`,
       `Messages:\n${contextBlock}`,
     ].join("\n\n");
+
+    if (this.llmConfig.groqApiKey) {
+      try {
+        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${this.llmConfig.groqApiKey}`,
+          },
+          body: JSON.stringify({
+            model: "llama-3.3-70b-versatile",
+            temperature: 0.2,
+            response_format: { type: "json_object" },
+            messages: [{ role: "user", content: prompt }],
+          }),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as {
+            choices?: Array<{ message?: { content?: string } }>;
+          };
+          const raw = json.choices?.[0]?.message?.content;
+          if (raw) {
+            const parsed = JSON.parse(raw) as { answer?: string; citedIds?: string[] };
+            const hasVerifiedCitation =
+              Array.isArray(parsed.citedIds) && parsed.citedIds.some((id) => validIds.has(id));
+            if (parsed.answer && hasVerifiedCitation) {
+              return { mode: "GROQ", answer: parsed.answer };
+            }
+          }
+        }
+      } catch {
+        // Fall through cleanly
+      }
+    }
 
     if (this.llmConfig.geminiApiKey) {
       try {

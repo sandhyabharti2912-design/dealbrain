@@ -631,3 +631,63 @@ test("14. DealBrain syncs qualified buyers to central Zentrix CRM Master Registe
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("15. GROQ_API_KEY activates GROQ mode in getActiveAiMode and synthesizes grounded ask answers", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dealbrain-groq-"));
+  const origFetch = globalThis.fetch;
+  try {
+    const engine = new DealBrainEngine(tmpDir, { groqApiKey: "gsk_mock_test_key" });
+    assert.equal(engine.getActiveAiMode(), "GROQ");
+
+    engine.ingestMetaWhatsAppWebhook({
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                contacts: [{ wa_id: "919811100022", profile: { name: "Neha Kapoor" } }],
+                messages: [
+                  {
+                    id: "wamid.g1",
+                    from: "919811100022",
+                    timestamp: String(Math.floor(Date.now() / 1000)),
+                    type: "text",
+                    text: { body: "Noida Sector 150 mein 3BHK chahiye, budget 1.4 Cr" },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const thread = engine.getStateSummary().threads[0];
+    const msgId = engine.getThreadMessages(thread.threadId)[0].id;
+
+    globalThis.fetch = (async (url: unknown) => {
+      assert.ok(String(url).includes("api.groq.com/openai/v1/chat/completions"));
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  answer: "Neha Kapoor ne Noida Sector 150 mein 1.4 Cr tak ka 3BHK maanga hai.",
+                  citedIds: [msgId],
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+
+    const ans = await engine.answerHinglishQuestion("Neha Kapoor ne kya maanga tha?");
+    assert.equal(ans.engineUsed, "GROQ");
+    assert.ok(ans.answerHinglish.includes("1.4 Cr"));
+  } finally {
+    globalThis.fetch = origFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

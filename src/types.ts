@@ -72,7 +72,7 @@ export interface CitationQuote {
 export interface DealBrainAnswer {
   question: string;
   answerHinglish: string;
-  engineUsed: "GEMINI" | "OPENAI" | "LOCAL_HYBRID";
+  engineUsed: "GROQ" | "GEMINI" | "OPENAI" | "LOCAL_HYBRID";
   latencyMs: number;
   citations: CitationQuote[];
   matchedBuyers: Array<{
@@ -340,6 +340,6 @@ export interface PersonalizedPitchScript {
   script30SecHinglish: string;
   whatsappTextFallback: string;
   estimatedReadSec: number;
-  engineUsed: "GEMINI" | "OPENAI" | "LOCAL_HYBRID";
+  engineUsed: "GROQ" | "GEMINI" | "OPENAI" | "LOCAL_HYBRID";
   consentReminder: string;
 }
