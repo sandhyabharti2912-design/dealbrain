@@ -1231,6 +1231,12 @@ export async function handleDealBrainRequest(
       return sendJson(res, 200, result);
     }
 
+    if (req.method === "POST" && pathname.startsWith("/api/threads/") && pathname.endsWith("/sync-crm")) {
+      const threadId = pathname.split("/")[3];
+      const result = await engine.syncThreadToCrm(threadId);
+      return sendJson(res, result.synced ? 200 : 502, result);
+    }
+
     if (req.method === "POST" && pathname === "/api/ask") {
       const body = await readJsonBody<{ question?: string }>(req);
       if (!body.question?.trim()) {

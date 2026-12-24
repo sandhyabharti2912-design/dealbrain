@@ -1001,6 +1001,85 @@ export class DealBrainEngine {
   }
 
   /**
+   * Push a qualified DealBrain buyer straight into the central Zentrix CRM Master Register
+   * via POST /api/enquiries (zero auth required, scoped by tenant_slug).
+   */
+  public async syncThreadToCrm(threadId: string) {
+    const thread = this.data.threads.find((t) => t.threadId === threadId);
+    if (!thread) throw new Error(`Thread ${threadId} not found.`);
+    if (!thread.phone?.trim()) {
+      throw new Error("CRM sync ke liye buyer ka phone number zaroori hai.");
+    }
+
+    const crmApiUrl = (
+      process.env.CRM_API_URL?.trim() || "https://zentrixcrm-server-production.up.railway.app"
+    ).replace(/\/+$/, "");
+    const tenantSlug = process.env.CRM_TENANT_SLUG?.trim() || "zentrix";
+
+    const payload = {
+      name: thread.buyerName,
+      phone: thread.phone,
+      email: thread.email || null,
+      city: thread.localities[0] || null,
+      property_type: thread.bhk ? `${thread.bhk}BHK` : null,
+      budget: this.formatBudget(thread) !== "Budget TBD" ? this.formatBudget(thread) : null,
+      source: `DealBrain (${thread.channels.join("+")})`,
+      message: [
+        `Stage: ${thread.stage} (Score ${thread.callPriorityScore})`,
+        thread.assignedAgent ? `Agent: ${thread.assignedAgent}` : null,
+        thread.callReason ? `Reason: ${thread.callReason}` : null,
+        thread.lastBuyerMessage ? `Last Msg: ${thread.lastBuyerMessage}` : null,
+      ]
+        .filter(Boolean)
+        .join(" | "),
+      tenant_slug: tenantSlug,
+    };
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    try {
+      const res = await fetch(`${crmApiUrl}/api/enquiries`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        id?: string;
+        ref_no?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        return {
+          synced: false,
+          crmRefNo: null,
+          statusCode: res.status,
+          message: data.error || `CRM returned HTTP ${res.status}`,
+        };
+      }
+      thread.syncedToCrmAt = new Date().toISOString();
+      thread.crmEnquiryRef = data.ref_no || data.id || "SYNCED";
+      this.saveToDisk();
+      return {
+        synced: true,
+        crmRefNo: thread.crmEnquiryRef,
+        statusCode: res.status,
+        message: `Synced to CRM Master Register (${thread.crmEnquiryRef}) ✅`,
+        thread,
+      };
+    } catch (err) {
+      return {
+        synced: false,
+        crmRefNo: null,
+        statusCode: null,
+        message: err instanceof Error ? err.message : "CRM unreachable",
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
    * Official Meta WhatsApp Business Cloud API Webhook handler:
    * Real-time auto-syncs incoming buyer messages into Deal Brain without manual exports.
    */
@@ -1823,6 +1902,8 @@ export class DealBrainEngine {
     const rebuilt = buildBuyerThread(threadId, existing?.buyerName ?? buyerName, msgs);
     if (existing) {
       rebuilt.syncedToLeadPulseAt = existing.syncedToLeadPulseAt;
+      rebuilt.syncedToCrmAt = existing.syncedToCrmAt ?? null;
+      rebuilt.crmEnquiryRef = existing.crmEnquiryRef ?? null;
       rebuilt.assignedAgent = existing.assignedAgent ?? null;
     }
     if (mutator) mutator(rebuilt);

@@ -53,6 +53,8 @@ export interface BuyerThread {
   callReason: string;
   signals: BuyerSignalSummary;
   syncedToLeadPulseAt: string | null;
+  syncedToCrmAt?: string | null;
+  crmEnquiryRef?: string | null;
   assignedAgent?: string | null;
 }
 

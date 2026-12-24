@@ -570,3 +570,64 @@ test("13. Sales Agent Layer assigns live WhatsApp leads via Round-Robin, keeps s
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("14. DealBrain syncs qualified buyers to central Zentrix CRM Master Register via /api/enquiries", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dealbrain-crm-"));
+  const origFetch = globalThis.fetch;
+  const captured: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const prevUrl = process.env.CRM_API_URL;
+  const prevSlug = process.env.CRM_TENANT_SLUG;
+  try {
+    process.env.CRM_API_URL = "https://mock-crm.test";
+    process.env.CRM_TENANT_SLUG = "zentrix";
+    const engine = new DealBrainEngine(tmpDir, {});
+    engine.ingestMetaWhatsAppWebhook({
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                contacts: [{ wa_id: "919877766655", profile: { name: "Karan Mehta" } }],
+                messages: [
+                  {
+                    id: "wamid.crm1",
+                    from: "919877766655",
+                    timestamp: String(Math.floor(Date.now() / 1000)),
+                    type: "text",
+                    text: { body: "Sector 75 Noida 3BHK budget 1.2 Cr" },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const thread = engine.getStateSummary().threads[0];
+    engine.assignThreadAgent(thread.threadId, "Rahul");
+
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      captured.push({
+        url: String(url),
+        body: JSON.parse(String(init?.body || "{}")) as Record<string, unknown>,
+      });
+      return new Response(JSON.stringify({ id: "enq_1", ref_no: "ENQ-9991234" }), { status: 201 });
+    }) as typeof fetch;
+
+    const res = await engine.syncThreadToCrm(thread.threadId);
+    assert.equal(res.synced, true);
+    assert.equal(res.crmRefNo, "ENQ-9991234");
+    assert.equal(captured[0].url, "https://mock-crm.test/api/enquiries");
+    assert.equal(captured[0].body.name, "Karan Mehta");
+    assert.equal(captured[0].body.tenant_slug, "zentrix");
+    assert.ok(String(captured[0].body.message).includes("Agent: Rahul"));
+    assert.equal(engine.getStateSummary().threads[0].crmEnquiryRef, "ENQ-9991234");
+  } finally {
+    globalThis.fetch = origFetch;
+    if (prevUrl === undefined) delete process.env.CRM_API_URL;
+    else process.env.CRM_API_URL = prevUrl;
+    if (prevSlug === undefined) delete process.env.CRM_TENANT_SLUG;
+    else process.env.CRM_TENANT_SLUG = prevSlug;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
