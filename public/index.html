@@ -2107,10 +2107,15 @@
         const res = await fetch('/api/state');
         const state = await res.json();
 
-        // Merge & sort buyers by priority
+        // Merge & sort buyers by priority (unwrap { thread, quotes } from callList safely)
         const map = new Map();
-        (state.callList || []).forEach(b => map.set(b.threadId, b));
-        (state.threads || []).forEach(b => { if (!map.has(b.threadId)) map.set(b.threadId, b); });
+        (state.callList || []).forEach(entry => {
+          const b = entry && entry.thread ? entry.thread : entry;
+          if (b && b.threadId) map.set(b.threadId, b);
+        });
+        (state.threads || []).forEach(b => {
+          if (b && b.threadId && !map.has(b.threadId)) map.set(b.threadId, b);
+        });
         allBuyers = Array.from(map.values())
           .sort((a, b) => (b.callPriorityScore || 0) - (a.callPriorityScore || 0));
 
