@@ -1,0 +1,3392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#00a884" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BrokerOS" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <title>BrokerOS — Real Estate AI Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070c12;
+      --bg-elevated: #0c131c;
+      --panel: rgba(15, 23, 34, 0.92);
+      --panel-solid: #0f1722;
+      --panel-2: rgba(24, 35, 51, 0.85);
+      --panel-3: rgba(33, 47, 68, 0.65);
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.24);
+      --wa-green: #10b981;
+      --wa-green-dark: #059669;
+      --wa-green-glow: rgba(16, 185, 129, 0.22);
+      --wa-bubble-in: rgba(30, 41, 59, 0.72);
+      --wa-bubble-out: rgba(6, 78, 59, 0.58);
+      --text: #f1f5f9;
+      --text-soft: #cbd5e1;
+      --muted: #8b9bb0;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --blue: #38bdf8;
+      --indigo: #818cf8;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+      --sidebar-w: 244px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(900px 520px at 14% -8%, rgba(16, 185, 129, 0.11), transparent 62%),
+        radial-gradient(820px 520px at 92% 4%, rgba(99, 102, 241, 0.1), transparent 58%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      padding-bottom: 48px;
+    }
+
+    /* Subtle custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.2); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.35); }
+
+    /* ── App Shell (Sidebar + Main) ───────────────────────────────────── */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      position: fixed;
+      inset: 0 auto 0 0;
+      background: rgba(10, 16, 24, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      z-index: 30;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #10b981 0%, #0d9488 55%, #6366f1 100%);
+      display: grid;
+      place-items: center;
+      font-size: 19px;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.32);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+
+    .brand-title span { color: var(--wa-green); }
+
+    .brand-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+      margin-top: 2px;
+    }
+
+    .nav-section {
+      margin-bottom: 18px;
+    }
+
+    .nav-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #64748b;
+      padding: 0 10px 7px;
+    }
+
+    .sidebar .tab-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 10px;
+      text-align: left;
+      padding: 9px 11px;
+      margin-bottom: 3px;
+      border-radius: 10px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-soft);
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.16s ease;
+    }
+
+    .sidebar .tab-btn .nav-ico {
+      width: 22px;
+      text-align: center;
+      font-size: 15px;
+      line-height: 1;
+      opacity: 0.92;
+    }
+
+    .sidebar .tab-btn .nav-pill {
+      margin-left: auto;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.16);
+      color: #c7d2fe;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+    }
+
+    .sidebar .tab-btn:hover {
+      background: rgba(255, 255, 255, 0.045);
+      border-color: var(--border);
+      color: #ffffff;
+    }
+
+    .sidebar .tab-btn.active {
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.18) 0%, rgba(16, 185, 129, 0.06) 100%);
+      border-color: rgba(16, 185, 129, 0.38);
+      color: #6ee7b7;
+      font-weight: 600;
+      box-shadow: inset 3px 0 0 var(--wa-green);
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .sidebar-stats {
+      background: rgba(15, 23, 34, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 11px;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--wa-green);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.16);
+      flex-shrink: 0;
+      animation: pulseGlow 2.4s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15); }
+      50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.28); }
+    }
+
+    .sidebar-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .sidebar-actions button {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 8px 6px;
+      font-size: 11.5px;
+    }
+
+    .app-main {
+      flex: 1;
+      margin-left: var(--sidebar-w);
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header.topbar {
+      background: rgba(10, 16, 24, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mobile-logo {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-weight: 800;
+      font-size: 16px;
+    }
+
+    .page-heading {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .page-subheading {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* ── Layout & Containers ──────────────────────────────────────────── */
+    .container {
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 22px 28px 36px;
+      display: grid;
+      gap: 18px;
+      animation: fadeSlideUp 0.24s ease;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 18px; align-items: start; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    @media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 780px) { .grid-3 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: rgba(148, 163, 184, 0.2);
+    }
+
+    .card-hero {
+      background:
+        radial-gradient(500px 200px at 0% 0%, rgba(16, 185, 129, 0.12), transparent 70%),
+        radial-gradient(460px 220px at 100% 100%, rgba(99, 102, 241, 0.1), transparent 70%),
+        var(--panel);
+      border-color: rgba(16, 185, 129, 0.24);
+    }
+
+    h2 {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+    .pill {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.34);
+      letter-spacing: 0.01em;
+    }
+
+    .pill-indigo {
+      background: rgba(99, 102, 241, 0.15);
+      color: #c7d2fe;
+      border-color: rgba(99, 102, 241, 0.34);
+    }
+
+    /* ── Inputs & Controls ────────────────────────────────────────────── */
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    input[type="file"],
+    select,
+    textarea {
+      width: 100%;
+      background: rgba(7, 12, 18, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 13px;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus,
+    input[type="number"]:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--wa-green);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+      background: rgba(7, 12, 18, 0.98);
+    }
+
+    input::placeholder, textarea::placeholder { color: #64748b; }
+
+    input[type="file"] {
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    input[type="file"]::file-selector-button {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+      border-radius: 7px;
+      padding: 6px 12px;
+      margin-right: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    input[type="file"]::file-selector-button:hover {
+      background: rgba(16, 185, 129, 0.28);
+      border-color: var(--wa-green);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      background: rgba(148, 163, 184, 0.14);
+      color: #e2e8f0;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    /* ── Buttons ──────────────────────────────────────────────────────── */
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: inherit;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: var(--panel-3);
+      transform: translateY(-1px);
+    }
+
+    button:active { transform: translateY(0); }
+
+    button.primary {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #022c22;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
+    }
+
+    button.primary:hover {
+      background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+      border-color: #6ee7b7;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.36);
+    }
+
+    button.amber {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #fcd34d;
+    }
+    button.amber:hover { background: rgba(245, 158, 11, 0.22); border-color: var(--amber); }
+
+    button.blue {
+      background: rgba(56, 189, 248, 0.13);
+      border-color: rgba(56, 189, 248, 0.38);
+      color: #7dd3fc;
+    }
+    button.blue:hover { background: rgba(56, 189, 248, 0.22); border-color: var(--blue); }
+
+    button.ghost {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text-soft);
+    }
+
+    /* ── Segmented Tabs & Chips ───────────────────────────────────────── */
+    .tab-row {
+      display: flex;
+      gap: 6px;
+      margin: 14px 0 12px;
+      flex-wrap: wrap;
+      background: rgba(7, 12, 18, 0.65);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-row .tab-btn {
+      background: transparent;
+      border-color: transparent;
+      color: var(--muted);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .tab-row .tab-btn:hover { color: var(--text); transform: none; }
+
+    .tab-row .tab-btn.active {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+    }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 11px 0 4px; }
+    .chip {
+      background: rgba(24, 35, 51, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 11.5px;
+      color: var(--text-soft);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chip:hover {
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    /* ── Bubbles, Answers, Signal Cards ───────────────────────────────── */
+    .quote-bubble {
+      background: var(--wa-bubble-in);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      border-left: 3px solid var(--wa-green);
+      border-radius: 10px;
+      padding: 10px 13px;
+      margin-top: 9px;
+      font-size: 13px;
+      color: var(--text-soft);
+    }
+
+    .quote-meta {
+      font-size: 11px;
+      color: #5eead4;
+      margin-bottom: 4px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .answer-box {
+      background: linear-gradient(135deg, rgba(6, 78, 59, 0.25) 0%, rgba(15, 23, 34, 0.94) 100%);
+      border: 1px solid rgba(16, 185, 129, 0.42);
+      border-radius: 12px;
+      padding: 15px 16px;
+      margin-top: 12px;
+      white-space: pre-line;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+
+    .signal-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 14px 15px;
+      margin-bottom: 12px;
+      transition: all 0.18s ease;
+    }
+
+    .signal-card:hover {
+      border-color: rgba(148, 163, 184, 0.28);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .signal-card.stage-HOT { border-left-color: var(--red); }
+    .signal-card.stage-WARM { border-left-color: var(--amber); }
+    .signal-card.stage-COLD { border-left-color: var(--blue); }
+
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+    .b-HOT { background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.34); }
+    .b-WARM { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.34); }
+    .b-COLD { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.34); }
+
+    .ch-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      margin-right: 4px;
+    }
+
+    .blocker-alert {
+      margin-top: 9px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: rgba(245, 158, 11, 0.09);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      font-size: 12px;
+      color: #fde68a;
+    }
+
+    .draft-box {
+      margin-top: 9px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--wa-bubble-out);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      font-size: 12.5px;
+      color: #ecfdf5;
+    }
+
+    .confirm-banner {
+      margin-top: 10px;
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.11);
+      border: 1px solid rgba(16, 185, 129, 0.42);
+    }
+
+    /* ── Ecosystem Flow Nodes ─────────────────────────────────────────── */
+    .eco-flow {
+      display: grid;
+      grid-template-columns: 1fr auto 1.15fr auto 1fr;
+      gap: 12px;
+      align-items: center;
+      margin-top: 14px;
+    }
+    @media (max-width: 860px) {
+      .eco-flow { grid-template-columns: 1fr; }
+      .eco-arrow { transform: rotate(90deg); justify-self: center; }
+    }
+    .eco-node {
+      background: rgba(7, 12, 18, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      transition: all 0.18s ease;
+    }
+    .eco-node.central {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(16, 185, 129, 0.12));
+      border-color: rgba(129, 140, 248, 0.48);
+    }
+    .eco-node.active { border-color: rgba(16, 185, 129, 0.45); }
+    .eco-arrow {
+      font-size: 18px;
+      color: var(--wa-green);
+      font-weight: 700;
+      text-align: center;
+      opacity: 0.9;
+    }
+
+    /* ── KPI Metric Tiles ─────────────────────────────────────────────── */
+    .stat-tile {
+      background: rgba(7, 12, 18, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 13px 16px;
+      min-width: 115px;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-tile-val {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+    .stat-tile-lbl {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+      font-weight: 500;
+    }
+
+    /* ── Modals & Toast ───────────────────────────────────────────────── */
+    [id$="Modal"] {
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    [id$="Modal"] > .card {
+      background: #0e1621;
+      border-color: var(--border-strong);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-md);
+      animation: scaleIn 0.18s ease;
+    }
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: #132030;
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+      padding: 11px 16px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #ecfdf5;
+      display: none;
+      z-index: 90;
+      max-width: 360px;
+    }
+
+    /* ── Mobile Bottom Navigation ─────────────────────────────────────── */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(10, 16, 24, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border);
+      z-index: 35;
+      padding: 6px 8px calc(env(safe-area-inset-bottom, 6px) + 4px);
+    }
+    .bottom-nav-inner {
+      display: flex;
+      justify-content: space-around;
+      align-items: stretch;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+    .bnav-btn {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 600;
+      border-radius: 11px;
+      transition: color 0.15s, background 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bnav-btn:hover { background: rgba(255,255,255,0.04); transform: none; }
+    .bnav-btn .bnav-icon { font-size: 19px; line-height: 1; }
+    .bnav-btn.active { color: #6ee7b7; background: rgba(16, 185, 129, 0.12); }
+    .bnav-btn.active .bnav-icon { filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.6)); }
+
+    @media (max-width: 900px) {
+      .sidebar { display: none; }
+      .app-main { margin-left: 0; }
+      .bottom-nav { display: block; }
+      .mobile-logo { display: flex; }
+      header.topbar { padding: 12px 16px; }
+      .container { padding: 14px 14px 28px; }
+      .page-heading { font-size: 15.5px; }
+      .page-subheading { display: none; }
+      body { padding-bottom: 78px; }
+      #topbarDesktopBtns { display: none; }
+      .toast { bottom: 84px; right: 14px; left: 14px; max-width: none; }
+    }
+
+    /* Splash screen for PWA */
+    #pwa-splash {
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(600px 400px at 50% 42%, rgba(16, 185, 129, 0.18), transparent 65%),
+        var(--bg);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 999;
+      gap: 12px;
+      transition: opacity 0.35s ease;
+    }
+    #pwa-splash.hidden { opacity: 0; pointer-events: none; }
+    #pwa-splash .splash-logo {
+      width: 76px; height: 76px; border-radius: 22px;
+      background: linear-gradient(135deg, #10b981 0%, #0d9488 55%, #6366f1 100%);
+      display: grid; place-items: center; font-size: 40px;
+      box-shadow: 0 18px 46px rgba(16, 185, 129, 0.35);
+    }
+    #pwa-splash .splash-name {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 28px; font-weight: 800; letter-spacing: -0.03em; color: #f1f5f9;
+    }
+    #pwa-splash .splash-sub { font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <!-- PWA Splash Screen -->
+  <div id="pwa-splash">
+    <div class="splash-logo">🧠</div>
+    <div class="splash-name">Broker<span style="color:var(--wa-green);">OS</span></div>
+    <div class="splash-sub">Real Estate AI Studio • DealBrain × LeadPulse × BuilderPulse</div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Sleek Left Sidebar (Desktop) -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">🧠</div>
+        <div>
+          <div class="brand-title">Broker<span>OS</span></div>
+          <div class="brand-sub">AI Revenue Studio v3</div>
+        </div>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-label">Core Workspace</div>
+        <button class="tab-btn" id="navBtn-briefing" onclick="switchAppMode('briefing')">
+          <span class="nav-ico">☀️</span> Aaj Ka Plan
+        </button>
+        <button class="tab-btn active" id="navBtn-memory" onclick="switchAppMode('memory')">
+          <span class="nav-ico">🧠</span> Buyer Memory
+        </button>
+        <button class="tab-btn" id="navBtn-deals" onclick="switchAppMode('deals')">
+          <span class="nav-ico">💰</span> Commissions
+        </button>
+      </div>
+      <!-- Central Hub & AI Studio links hidden from sidebar to keep UI focused on 3 core flows -->
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stats">
+          <span class="live-dot" style="margin-top:4px;"></span>
+          <div style="min-width:0; flex:1; overflow:hidden;">
+            <div style="font-size:11px; font-weight:700; color:var(--text);">Engine Live</div>
+            <div class="muted" id="statsText" style="font-size:10.5px; line-height:1.35; overflow-wrap:anywhere;">0 buyers • 0 msgs</div>
+          </div>
+        </div>
+        <div class="sidebar-actions">
+          <button class="ghost" onclick="enableNotifications()" id="notifBtn" title="Silence Alert Notifications" style="font-size:11.5px; padding:7px 8px;">🔔 Alerts</button>
+          <button class="ghost" onclick="openSettings()" style="font-size:11.5px; padding:7px 8px;">⚙ Settings</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="mobile-logo">🧠 <span>Broker<span style="color:var(--wa-green);">OS</span></span></div>
+          <div>
+            <div class="page-heading" id="topbarTitle">Buyer Memory &amp; Search</div>
+            <div class="page-subheading" id="topbarSubtitle">WhatsApp, calls aur emails ki smart Hinglish yaaddasht</div>
+          </div>
+        </div>
+        <div class="topbar-right" id="topbarDesktopBtns">
+          <button class="primary" onclick="toggleImportPanel(true)">＋ Import Data</button>
+        </div>
+      </header>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav">
+    <div class="bottom-nav-inner">
+      <button class="bnav-btn" id="bnav-briefing" onclick="switchAppMode('briefing')">
+        <span class="bnav-icon">☀️</span>Aaj Ka Plan
+      </button>
+      <button class="bnav-btn active" id="bnav-memory" onclick="switchAppMode('memory')">
+        <span class="bnav-icon">🧠</span>Memory
+      </button>
+      <button class="bnav-btn" id="bnav-deals" onclick="switchAppMode('deals')">
+        <span class="bnav-icon">💰</span>Commission
+      </button>
+      <button class="bnav-btn" id="bnav-more" onclick="toggleMoreMenu()">
+        <span class="bnav-icon">⋯</span>More
+      </button>
+    </div>
+  </nav>
+
+  <!-- More Menu (mobile) -->
+  <div id="moreMenu" style="display:none; position:fixed; bottom:72px; left:0; right:0; background:var(--panel); border-top:1px solid var(--border); z-index:29; padding:12px 16px;">
+    <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+      <button onclick="enableNotifications(); toggleMoreMenu()">🔔 Notifications</button>
+      <button onclick="openSettings(); toggleMoreMenu()">⚙ Settings</button>
+    </div>
+  </div>
+
+  <!-- ☀️ BROKEROS: AAJ KA PLAN (DAILY BRIEFING) -->
+  <div class="container" id="mode-briefing" style="display:none;">
+    <section class="card" id="briefingGreetCard">
+      <div class="row" style="justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+        <div>
+          <h2 style="font-size:18px; margin-bottom:4px;">☀️ Aaj Ka Plan</h2>
+          <p id="briefingGreeting" class="muted">Loading...</p>
+        </div>
+        <button class="primary" onclick="loadBriefing()">🔄 Refresh</button>
+      </div>
+      <div class="row" style="margin-top:14px; gap:10px; flex-wrap:wrap;">
+        <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:12px 18px;text-align:center;min-width:100px;">
+          <div id="briefStatFollowUp" style="font-size:28px;font-weight:700;color:var(--wa-green);">—</div>
+          <div class="muted" style="font-size:11px;">Follow-ups Pending</div>
+        </div>
+        <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:12px 18px;text-align:center;min-width:100px;">
+          <div id="briefStatHot" style="font-size:28px;font-weight:700;color:#fca5a5;">—</div>
+          <div class="muted" style="font-size:11px;">HOT Buyers</div>
+        </div>
+        <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:12px 18px;text-align:center;min-width:100px;">
+          <div id="briefStatSilence" style="font-size:28px;font-weight:700;color:var(--amber);">—</div>
+          <div class="muted" style="font-size:11px;">Silence Alerts</div>
+        </div>
+        <div id="briefTopPickBox" style="flex:1;min-width:220px;background:rgba(0,168,132,0.09);border:1px solid rgba(0,168,132,0.4);border-radius:10px;padding:12px 16px;display:none;">
+          <div class="muted" style="font-size:11px;margin-bottom:4px;">⭐ AJ KA BEST BET</div>
+          <div id="briefTopPickName" style="font-weight:700;font-size:15px;"></div>
+          <div id="briefTopPickReason" class="muted" style="font-size:12px;margin-top:2px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Silence Alerts -->
+    <section class="card" id="briefSilenceSection" style="display:none;">
+      <h2 style="color:var(--amber);">⚠️ Silence Alerts — 7+ Din Se Chup Hain</h2>
+      <p class="muted" style="margin-bottom:10px;">Ye HOT/WARM buyers hain jo ek hafte se zyada se chup hain. Aaj inhe zaroor contact karein.</p>
+      <div id="briefSilenceList"></div>
+    </section>
+
+    <!-- HOT Buyers -->
+    <section class="card" id="briefHotSection" style="display:none;">
+      <h2>🔥 HOT Buyers — Aaj Call Karein</h2>
+      <div id="briefHotList"></div>
+    </section>
+
+    <!-- WARM Buyers -->
+    <section class="card" id="briefWarmSection" style="display:none;">
+      <h2>🌤️ WARM Buyers — Follow-up Queue</h2>
+      <div id="briefWarmList"></div>
+    </section>
+  </div>
+
+  <div class="container" id="mode-memory">
+    <!-- COLLAPSIBLE OMNICHANNEL IMPORT BAR (Clean above-the-fold UX!) -->
+    <section class="card" id="importCard" style="padding:14px 18px;">
+      <div class="row" style="gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+          <span class="pill">Data Source</span>
+          <span class="muted" id="importSummaryLine" style="font-size:12.5px; color:var(--text-soft);">WhatsApp, Calls aur Emails import karein ya demo try karein</span>
+        </div>
+        <div class="row" style="gap:8px;">
+          <button class="ghost" id="toggleImportBtn" onclick="toggleImportPanel()">＋ Import Chats / Calls</button>
+          <button class="primary" onclick="loadSampleChats()">⚡ Load Demo</button>
+        </div>
+      </div>
+
+      <div id="importPanelBody" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+        <p class="muted" style="margin-bottom:8px;">WhatsApp (<code>.txt</code> / <code>.zip</code>), Call Recording (<code>.mp3</code> / <code>.wav</code> / <code>.m4a</code> ya transcript), ya Email (<code>.eml</code> / paste) add karein. PII auto-mask hota hai.</p>
+
+        <div class="tab-row">
+          <button class="tab-btn active" id="tabBtn-wa" onclick="switchIngestTab('wa')">💬 WhatsApp</button>
+          <button class="tab-btn" id="tabBtn-call" onclick="switchIngestTab('call')">📞 Call Recording</button>
+          <button class="tab-btn" id="tabBtn-email" onclick="switchIngestTab('email')">✉️ Email</button>
+          <button class="tab-btn" id="tabBtn-sync" onclick="switchIngestTab('sync')">📡 Live Webhook</button>
+        </div>
+
+        <div id="ingestTab-wa" class="row" style="justify-content:flex-start;">
+          <input type="file" id="chatFiles" accept=".txt,.zip" multiple style="max-width:300px;" />
+          <button class="primary" onclick="uploadSelectedFiles()">Upload WhatsApp</button>
+        </div>
+
+        <div id="ingestTab-sync" style="display:none; flex-direction:column; gap:10px; align-items:stretch;">
+          <div class="quote-bubble" style="margin-top:0;">
+            <div class="quote-meta">📱 Phone Se 1-Tap Export</div>
+            <div>1) Chrome se <strong>Install / Add to Home Screen</strong> karein. 2) WhatsApp chat mein <strong>More → Export Chat → Without Media</strong>. 3) Share sheet mein <strong>BrokerOS</strong> choose karein.</div>
+          </div>
+          <div class="quote-bubble" style="margin-top:0;">
+            <div class="quote-meta">🔗 Live Auto-Sync (Meta WhatsApp Cloud API)</div>
+            <div id="webhookInfoLine">Webhook URL: <code>/api/webhook/whatsapp</code> | Verify Token: <code>dealbrain-verify-token</code></div>
+            <div class="row" style="margin-top:8px;">
+              <span class="muted">Har naya incoming WhatsApp message automatic save hoga.</span>
+              <button class="primary" onclick="simulateLiveWebhook()">⚡ Simulate Live Message</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="ingestTab-call" style="display:none; flex-direction:column; gap:9px; align-items:stretch;">
+          <div class="row" style="gap:9px; flex-wrap:wrap;">
+            <input id="callBuyerInput" type="text" placeholder="Buyer Name (e.g. Sharma Ji)" style="flex:1; min-width:180px;" />
+            <input type="file" id="callAudioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.opus,.webm,.txt" style="flex:1; min-width:220px;" />
+          </div>
+          <textarea id="callTranscriptInput" rows="2" placeholder="Optional: Call transcript/notes paste karein (e.g. [00:15] Sharma Ji: 5L token ready hai)"></textarea>
+          <div class="row" style="justify-content:flex-end;">
+            <button class="primary" onclick="uploadCallRecording()">Save Call Recording</button>
+          </div>
+        </div>
+
+        <div id="ingestTab-email" style="display:none; flex-direction:column; gap:9px; align-items:stretch;">
+          <input type="file" id="emailFile" accept=".eml,.txt" style="max-width:300px;" />
+          <textarea id="emailTextInput" rows="2" placeholder="Ya email paste karein (From: rahul@example.com / Subject: Sector 137 3BHK / Body...)"></textarea>
+          <div class="row" style="justify-content:flex-end;">
+            <button class="primary" onclick="uploadEmail()">Save Email</button>
+          </div>
+        </div>
+
+        <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:11.5px; color:var(--muted); cursor:pointer;">
+          <input type="checkbox" id="consentCheck" checked />
+          DPDP Privacy Consent: Mere paas in chats, calls aur emails ko follow-up ke liye process karne ki permission hai.
+        </label>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <!-- LEFT COLUMN: HINGLISH Q&A + VOICE COPILOT -->
+      <div style="display:grid; gap:18px;">
+        <!-- HINGLISH Q&A MAGIC MOMENT -->
+        <section class="card card-hero">
+          <h2>🔍 Buyers Se Baat Yaad Karo <span class="muted" id="latencyBadge"></span></h2>
+          <p class="muted" style="margin-bottom:10px;">Apni saari chats, calls aur emails se Hinglish mein seedha sawaal poochho.</p>
+          <div class="row" style="flex-wrap:nowrap;">
+            <input id="questionInput" type="text" placeholder="Jaise: Sharma ji ne last time kya bola tha?" onkeydown="if(event.key==='Enter') askQuestion()" />
+            <button onclick="startMic('questionInput')" title="Hinglish Voice Search">🎤</button>
+            <button class="primary" onclick="askQuestion()">Poochho</button>
+          </div>
+          <div class="chips">
+            <span class="chip" onclick="quickAsk('Sharma ji ne last time kya bola tha?')">"Sharma ji ne last time?"</span>
+            <span class="chip" onclick="quickAsk('Aaj kis ko call karun jo deal close kar sakta hai?')">"Aaj kis ko call karun?"</span>
+            <span class="chip" onclick="quickAsk('Pichhle 3 mahine mein kis ne 60-70 lakh ka 2BHK maanga tha?')">"60-70L 2BHK buyers?"</span>
+            <span class="chip" onclick="quickAsk('Call recording mein Sharma ji ne kya bola?')">"Call recording?"</span>
+          </div>
+          <div id="answerArea"></div>
+        </section>
+
+        <!-- POST-VISIT VOICE COPILOT -->
+        <section class="card">
+          <h2>🎙️ Post-Visit Voice Note <span class="pill">Bolke Update</span></h2>
+          <p class="muted" style="margin-bottom:8px;">Site visit ke baad 30-sec note bolein — CRM reminder &amp; summary khud banega.</p>
+          <textarea id="voiceNoteInput" rows="2" placeholder="Gupta ji ko 3BHK dikhaya, kitchen pasand aaya par 90 lakh zyada laga, parso baat karni hai."></textarea>
+          <div class="row" style="margin-top:9px;">
+            <div class="row" style="gap:7px;">
+              <button onclick="startMic('voiceNoteInput')">🎤 Bolo</button>
+              <button class="amber" onclick="fillSampleVoice()">Sample Note</button>
+            </div>
+            <button class="primary" onclick="parseVoiceVisit()">Analyze Note</button>
+          </div>
+          <div id="voiceDraftArea"></div>
+          <div id="remindersArea" style="margin-top:12px;"></div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN: TODAY'S CALL LIST + BUYER SIGNAL READER -->
+      <section class="card">
+        <div class="row" style="margin-bottom:6px;">
+          <h2 style="margin:0;">📞 Aaj Ki Priority Call List</h2>
+          <button onclick="copyMorningCallSheet()">📋 Copy List</button>
+        </div>
+        <p class="muted" style="margin-bottom:12px;">Observed signals + asli buyer quotes. Top deals pehle.</p>
+        <div id="callListArea"><p class="muted">Chats load hone par Top-5 Call List yahan dikhegi.</p></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- MY INVENTORY MODE -->
+  <div class="container" id="mode-inventory" style="display:none;">
+    <section class="card">
+      <h2>🏠 My Property Inventory <span class="muted">Voice Copilot &amp; Video Matcher isi inventory se match karta hai</span></h2>
+      <div class="row" style="margin:10px 0;">
+        <input id="invTitle" type="text" placeholder="Property Title (e.g. Gaur City 2BHK)" style="max-width:220px;" />
+        <input id="invLocality" type="text" placeholder="Locality (e.g. Sector 76, Noida)" style="max-width:190px;" />
+        <input id="invBhk" type="number" placeholder="BHK" value="2" style="max-width:75px;" />
+        <input id="invPrice" type="number" placeholder="Price (Lakhs)" value="65" style="max-width:95px;" />
+        <input id="invHighlights" type="text" placeholder="Highlights (e.g. Near Metro, Ready)" style="max-width:240px;" />
+        <button class="primary" onclick="addInventoryProperty()">+ Add Property</button>
+      </div>
+      <div id="inventoryListArea"></div>
+    </section>
+  </div>
+
+  <!-- 🌐 ECOSYSTEM MODE — Unified 3-Tool Central Hub -->
+  <div class="container" id="mode-ecosystem" style="display:none;">
+
+    <!-- Connection Status + 3-Tool Architecture Flow -->
+    <section class="card card-hero">
+      <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:12px;">
+        <div>
+          <h2 style="font-size:18px; margin-bottom:4px;">🌐 Central Ecosystem Hub <span class="pill pill-indigo">3-Way Connected</span></h2>
+          <p class="muted">DealBrain (Broker) ↔ LeadPulse (Central CRM) ↔ BuilderPulse (Builder)</p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:6px; background:rgba(7,12,18,0.65); border:1px solid var(--border); padding:6px 11px; border-radius:999px;">
+            <span id="ecoLPDot" style="width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block;"></span>
+            <span class="muted" id="ecoLPLabel" style="font-size:11.5px;">LeadPulse :3001</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; background:rgba(7,12,18,0.65); border:1px solid var(--border); padding:6px 11px; border-radius:999px;">
+            <span id="ecoBPDot" style="width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block;"></span>
+            <span class="muted" id="ecoBPLabel" style="font-size:11.5px;">BuilderPulse checking...</span>
+          </div>
+          <button class="primary" onclick="loadEcosystem()">🔄 Refresh Hub</button>
+        </div>
+      </div>
+
+      <!-- Visual 3-Tool Flow Diagram -->
+      <div class="eco-flow">
+        <div class="eco-node active">
+          <div class="row" style="margin-bottom:4px;">
+            <strong style="font-size:13.5px;">🧠 DealBrain</strong>
+            <span class="pill" style="font-size:9.5px;">:3002 Live</span>
+          </div>
+          <div class="muted" style="font-size:11.5px;">Broker Memory • Signals • Commission</div>
+        </div>
+        <div class="eco-arrow">⇄</div>
+        <div class="eco-node central">
+          <div class="row" style="margin-bottom:4px;">
+            <strong style="font-size:13.5px;">⚡ LeadPulse CRM</strong>
+            <span class="pill pill-indigo" style="font-size:9.5px;">:3001 Hub</span>
+          </div>
+          <div class="muted" style="font-size:11.5px;">3s AI Qualifier • RERA Q&amp;A • Ecosystem Bridge</div>
+        </div>
+        <div class="eco-arrow">⇄</div>
+        <div class="eco-node" id="ecoNodeBP">
+          <div class="row" style="margin-bottom:4px;">
+            <strong style="font-size:13.5px;">🏗️ BuilderPulse</strong>
+            <span class="pill" style="font-size:9.5px;">:3003</span>
+          </div>
+          <div class="muted" style="font-size:11.5px;">Leak Audit • Exec SLA • Bookings</div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="row" style="margin-top:16px; gap:10px; flex-wrap:wrap;">
+        <div class="stat-tile">
+          <div id="ecoStatLeads" class="stat-tile-val" style="color:var(--blue);">—</div>
+          <div class="stat-tile-lbl">BP Total Leads</div>
+        </div>
+        <div class="stat-tile">
+          <div id="ecoStatBroker" class="stat-tile-val" style="color:#fcd34d;">—</div>
+          <div class="stat-tile-lbl">Broker-Referred</div>
+        </div>
+        <div class="stat-tile">
+          <div id="ecoStatBooked" class="stat-tile-val" style="color:#6ee7b7;">—</div>
+          <div class="stat-tile-lbl">Booked ✅</div>
+        </div>
+        <div id="ecoTopPickBox" style="flex:1;min-width:220px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.35);border-radius:13px;padding:13px 16px;display:none;">
+          <div class="muted" style="font-size:10.5px;margin-bottom:4px;letter-spacing:0.06em;text-transform:uppercase;font-weight:700;">🏗️ Connected Builder Project</div>
+          <div id="ecoBuilderName" style="font-weight:700;font-size:15px;"></div>
+          <div id="ecoProjectName" class="muted" style="font-size:12px;margin-top:2px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <!-- Push Buyer to BuilderPulse -->
+      <section class="card">
+        <h2>🧠 → 🏗️ HOT Buyer ko Builder ke Paas Bhejo</h2>
+        <p class="muted" style="margin-bottom:12px;">Buyer select karo → BuilderPulse mein instant lead ban jaayega, exec assign hoga, WhatsApp reply bhi jaayega.</p>
+        <div style="display:grid; gap:11px;">
+          <div>
+            <div class="muted" style="font-size:11.5px; margin-bottom:5px; font-weight:600;">HOT / WARM Buyer *</div>
+            <select id="ecoPushSel">
+              <option value="">— Pehle Memory tab mein demo data load karo —</option>
+            </select>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div>
+              <div class="muted" style="font-size:11.5px; margin-bottom:5px; font-weight:600;">Property Title (optional)</div>
+              <input id="ecoPropTitle" type="text" placeholder="e.g. ATS Pristine 3BHK" />
+            </div>
+            <div>
+              <div class="muted" style="font-size:11.5px; margin-bottom:5px; font-weight:600;">Assign to Exec</div>
+              <input id="ecoExecName" type="text" placeholder="e.g. Ravi Kumar" />
+            </div>
+          </div>
+          <button class="primary" onclick="ecoPushBuyer()" style="width:100%; padding:11px; font-size:13.5px;">🚀 Push to BuilderPulse</button>
+        </div>
+        <div id="ecoPushResult" style="margin-top:10px;"></div>
+      </section>
+
+      <!-- Broker-Referred Leads from BuilderPulse -->
+      <section class="card">
+        <h2>🏗️ BuilderPulse — Meri Referred Leads</h2>
+        <p class="muted" style="margin-bottom:10px;">Jab builder lead book kare → "Confirm Booking" dabao → commission automatically DealBrain mein log ho jaata hai.</p>
+        <div id="ecoLeadList"><p class="muted">BuilderPulse se data load ho raha hai...</p></div>
+      </section>
+    </div>
+
+  </div>
+
+  <!-- 💰 COMMISSION TRACKER MODE -->
+  <div class="container" id="mode-deals" style="display:none;">
+
+    <!-- Summary Stats -->
+    <section class="card" id="dealsSummaryCard">
+      <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:12px;">
+        <div>
+          <h2 style="font-size:18px; margin-bottom:4px;">💰 Commission Tracker</h2>
+          <p class="muted">Har deal log karo — commission calculate hogi, discrepancy flag hogi.</p>
+        </div>
+        <button class="primary" onclick="openDealForm()">+ New Deal</button>
+      </div>
+      <div class="row" style="margin-top:14px; gap:10px; flex-wrap:wrap;" id="dealStatsRow">
+        <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:12px 18px;text-align:center;min-width:110px;">
+          <div id="dstatTotal" style="font-size:28px;font-weight:700;color:var(--wa-green);">—</div>
+          <div class="muted" style="font-size:11px;">Total Deals</div>
+        </div>
+        <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:12px 18px;text-align:center;min-width:110px;">
+          <div id="dstatClosed" style="font-size:28px;font-weight:700;color:#5eead4;">—</div>
+          <div class="muted" style="font-size:11px;">Registered</div>
+        </div>
+        <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:12px 18px;text-align:center;min-width:140px;">
+          <div id="dstatExpected" style="font-size:22px;font-weight:700;color:#fcd34d;">—</div>
+          <div class="muted" style="font-size:11px;">Expected Commission</div>
+        </div>
+        <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:12px 18px;text-align:center;min-width:140px;">
+          <div id="dstatBuilder" style="font-size:22px;font-weight:700;color:var(--blue);">—</div>
+          <div class="muted" style="font-size:11px;">Builder Offered</div>
+        </div>
+        <div id="dstatDiscBox" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:10px;padding:12px 18px;text-align:center;min-width:140px;display:none;">
+          <div id="dstatDisc" style="font-size:22px;font-weight:700;color:#fca5a5;">—</div>
+          <div class="muted" style="font-size:11px;">⚠️ Discrepancy</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Deal Form (hidden by default) -->
+    <section class="card" id="dealFormCard" style="display:none;">
+      <h2>📝 Deal Log Karo</h2>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+        <div>
+          <label class="muted" style="font-size:12px;">Buyer Name *</label>
+          <input id="dfBuyerName" type="text" placeholder="e.g. Sharma Ji" />
+        </div>
+        <div>
+          <label class="muted" style="font-size:12px;">Linked Thread (optional)</label>
+          <select id="dfThread" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:10px 12px;border-radius:8px;font-size:14px;">
+            <option value="">— No thread —</option>
+          </select>
+        </div>
+        <div>
+          <label class="muted" style="font-size:12px;">Property Title *</label>
+          <input id="dfPropTitle" type="text" placeholder="e.g. ATS Pristine 3BHK" />
+        </div>
+        <div>
+          <label class="muted" style="font-size:12px;">Locality</label>
+          <input id="dfLocality" type="text" placeholder="e.g. Sector 150, Noida" />
+        </div>
+        <div>
+          <label class="muted" style="font-size:12px;">BHK</label>
+          <input id="dfBhk" type="number" value="3" min="1" max="10" />
+        </div>
+        <div>
+          <label class="muted" style="font-size:12px;">Sale Price (Lakhs) *</label>
+          <input id="dfSalePrice" type="number" placeholder="e.g. 85" min="1" />
+        </div>
+        <div>
+          <label class="muted" style="font-size:12px;">Your Agreed Commission % *</label>
+          <input id="dfAgreedPct" type="number" placeholder="e.g. 2" step="0.1" min="0" max="10" />
+        </div>
+        <div>
+          <label class="muted" style="font-size:12px;">Builder Offered Commission %</label>
+          <input id="dfBuilderPct" type="number" placeholder="e.g. 1.5" step="0.1" min="0" max="10" />
+        </div>
+        <div>
+          <label class="muted" style="font-size:12px;">Status</label>
+          <select id="dfStatus" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:10px 12px;border-radius:8px;font-size:14px;">
+            <option value="NEGOTIATING">Negotiating</option>
+            <option value="TOKEN_PAID">Token Paid</option>
+            <option value="REGISTERED">Registered ✅</option>
+            <option value="FALLEN_THROUGH">Fallen Through ❌</option>
+          </select>
+        </div>
+        <div>
+          <label class="muted" style="font-size:12px;">Notes</label>
+          <input id="dfNotes" type="text" placeholder="e.g. Parking slot pending builder se" />
+        </div>
+      </div>
+      <!-- Live calculator -->
+      <div id="dfCalcPreview" style="display:none; margin-top:12px; padding:12px 14px; background:var(--panel-2); border:1px solid var(--border); border-radius:10px;">
+        <div class="row" style="flex-wrap:wrap; gap:12px;">
+          <div><span class="muted" style="font-size:11px;">Your Commission</span><br/><strong id="dfCalcYours" style="color:#fcd34d; font-size:18px;"></strong></div>
+          <div><span class="muted" style="font-size:11px;">Builder Offered</span><br/><strong id="dfCalcBuilder" style="color:var(--blue); font-size:18px;"></strong></div>
+          <div id="dfCalcDiscBox"><span class="muted" style="font-size:11px;">Discrepancy</span><br/><strong id="dfCalcDisc" style="font-size:18px;"></strong></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button onclick="closeDealForm()">Cancel</button>
+        <button class="primary" onclick="saveDeal()">💾 Save Deal</button>
+      </div>
+    </section>
+
+    <!-- Deal List -->
+    <section class="card">
+      <h2>📋 Saari Deals</h2>
+      <div id="dealsListArea"><p class="muted">Koi deal abhi tak log nahi ki. Upar "+ New Deal" click karein.</p></div>
+    </section>
+
+  </div>
+
+  <!-- TOUGH BUYER PRACTICE PARTNER MODE (B2B AGENCY TEAM TRAINING) -->
+  <div class="container" id="mode-roleplay" style="display:none;">
+    <section class="card">
+      <div class="row">
+        <div>
+          <h2>🥊 Tough Buyer Practice Partner <span class="pill">B2B Agency &amp; Sales Team Mode</span></h2>
+          <p class="muted">Naye sales reps ziddi Hinglish buyer se voice/text pitch practice karein aur turant objection scorecard paayein.</p>
+        </div>
+        <label style="display:flex; align-items:center; gap:6px; font-size:12px;">
+          <input type="checkbox" id="rpTtsToggle" checked /> 🔊 Buyer Speaks Aloud
+        </label>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <input id="rpRepName" type="text" value="Sales Rep" placeholder="Rep Name" style="max-width:140px;" />
+        <select id="rpPersona" style="max-width:220px; background:var(--bg); border:1px solid var(--border); color:var(--text); padding:8px; border-radius:8px;">
+          <option value="PRICE_SQUEEZER">Ziddi Price Squeezer (90L vs 82L)</option>
+          <option value="SCHOOL_COMMUTE_SKEPTIC">School &amp; Commute Skeptic</option>
+          <option value="BUILDER_TRUST_SKEPTIC">RERA &amp; Possession Skeptic</option>
+        </select>
+        <select id="rpPropertySelect" style="max-width:220px; background:var(--bg); border:1px solid var(--border); color:var(--text); padding:8px; border-radius:8px;"></select>
+        <select id="rpThreadSelect" style="max-width:200px; background:var(--bg); border:1px solid var(--border); color:var(--text); padding:8px; border-radius:8px;">
+          <option value="">Persona Only (No Real Buyer)</option>
+        </select>
+        <button class="primary" onclick="startRolePlay()">▶ Start Practice</button>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <h2 style="margin:0;">Live Pitch Arena <span class="muted" id="rpHintBadge"></span></h2>
+          <button class="amber" id="rpFinishBtn" style="display:none;" onclick="evaluateRolePlay()">🏁 Finish &amp; Get Scorecard</button>
+        </div>
+        <div id="rpChatArea" style="min-height:220px; max-height:380px; overflow-y:auto; margin-bottom:10px;">
+          <p class="muted">Upar se persona select karke "Start Practice" click karein.</p>
+        </div>
+        <div class="row" style="flex-wrap:nowrap;">
+          <input id="rpInput" type="text" placeholder="Apna pitch reply bolein ya likhein..." onkeydown="if(event.key==='Enter') sendRolePlayTurn()" />
+          <button onclick="startMic('rpInput')" title="Hinglish Voice Reply">🎤</button>
+          <button class="primary" onclick="sendRolePlayTurn()">Send Pitch</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>📊 AI Pitch Scorecard &amp; Team History</h2>
+        <div id="rpScorecardArea"><p class="muted">Practice khatam karke "Finish &amp; Get Scorecard" click karein.</p></div>
+        <h2 style="margin-top:16px;">Recent Team Sessions</h2>
+        <div id="rpHistoryArea"><p class="muted">Abhi koi practice session nahi hai.</p></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- KHAALI FLAT TO SAJAYA HUA GHAR (VIRTUAL STAGING MODE) -->
+  <div class="container" id="mode-staging" style="display:none;">
+    <section class="card">
+      <div class="row">
+        <div>
+          <h2>🛋️ Khaali Flat → Sajaya Hua Ghar <span class="pill">Indian Virtual Staging</span></h2>
+          <p class="muted">Khaali kamre ki photo upload karein aur Indian Modern / Traditional / Budget preview dekhein — har photo par permanent <strong>"AI-GENERATED VISUALIZATION"</strong> watermark lagta hai.</p>
+        </div>
+        <button class="primary" onclick="runDemoStaging()">⚡ Try Demo Empty Room</button>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <input id="stgPropTitle" type="text" placeholder="Flat Name (e.g. Sector 75 3BHK)" value="Sector 75 3BHK" style="max-width:190px;" />
+        <select id="stgRoomType" style="max-width:155px; background:var(--bg); border:1px solid var(--border); color:var(--text); padding:8px; border-radius:8px;">
+          <option value="Living Room">Living Room</option>
+          <option value="Master Bedroom">Master Bedroom</option>
+          <option value="Dining &amp; Balcony">Dining &amp; Balcony</option>
+        </select>
+        <select id="stgStyle" style="max-width:240px; background:var(--bg); border:1px solid var(--border); color:var(--text); padding:8px; border-radius:8px;">
+          <option value="INDIAN_MODERN">Indian Modern (Warm Teak)</option>
+          <option value="INDIAN_TRADITIONAL">Indian Traditional (Sheesham &amp; Ethnic)</option>
+          <option value="BUDGET_SMART">Budget-Friendly Smart Setup</option>
+        </select>
+        <input id="stgFile" type="file" accept="image/*" style="font-size:12px; max-width:220px;" />
+        <button class="primary" onclick="generateRoomStaging()">✨ Stage Room</button>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <h2 style="margin:0;">Before vs AI-Staged Preview</h2>
+          <a id="stgDownloadLink" style="display:none;" download="dealbrain-staged-ai.jpg"><button class="primary">⬇ Download Watermarked Photo</button></a>
+        </div>
+        <div style="display:grid; gap:10px;">
+          <canvas id="stgBeforeCanvas" width="640" height="380" style="width:100%; border-radius:8px; border:1px solid var(--border); display:none;"></canvas>
+          <canvas id="stgAfterCanvas" width="640" height="380" style="width:100%; border-radius:8px; border:1px solid var(--wa-green);"></canvas>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Decor Plan &amp; Honest WhatsApp Caption</h2>
+        <div id="stgDetailsArea"><p class="muted">Photo upload karein ya "Try Demo Empty Room" click karein.</p></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- BUYER FULL TIMELINE MODAL -->
+  <div id="timelineModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:45; align-items:center; justify-content:center;">
+    <div class="card" style="width:680px; max-width:94vw; max-height:86vh; overflow-y:auto;">
+      <div class="row" style="margin-bottom:10px;">
+        <strong id="timelineTitle">Buyer Omnichannel Timeline</strong>
+        <button onclick="closeTimelineModal()">✕</button>
+      </div>
+      <div id="timelineBody"></div>
+    </div>
+  </div>
+
+  <!-- PERSONAL 30s BUYER SCRIPT & BROKER VOICE RECORDER MODAL (IDEA 3) -->
+  <div id="pitchModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:46; align-items:center; justify-content:center;">
+    <div class="card" style="width:680px; max-width:94vw; max-height:88vh; overflow-y:auto;">
+      <div class="row" style="margin-bottom:10px;">
+        <strong id="pitchModalTitle">🎙️ Personal 30s Voice Script</strong>
+        <button onclick="closePitchModal()">✕</button>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <select id="pitchPropertySelect" style="flex:1; min-width:200px; background:var(--bg); border:1px solid var(--border); color:var(--text); padding:8px; border-radius:8px;"></select>
+        <input id="pitchSlotInput" type="text" value="kal shaam 5 baje" placeholder="Visit slot" style="max-width:170px;" />
+        <button class="primary" onclick="regeneratePitch()">Refresh Script</button>
+      </div>
+      <div id="pitchHooksArea" style="margin-bottom:10px;"></div>
+      <label class="muted" id="pitchReadTimeLabel">30-Second Teleprompter Script (Read in your own voice — zero AI voice cloning):</label>
+      <textarea id="pitchScriptArea" rows="4" style="margin-top:6px; font-size:15px; line-height:1.5; border-color:var(--wa-green);"></textarea>
+      <div class="row" style="margin-top:10px;">
+        <div class="row">
+          <button id="recStartBtn" class="primary" onclick="startPitchRecorder()">🔴 Record My 30s Voice Note</button>
+          <button id="recStopBtn" style="display:none; border-color:var(--red); color:#fca5a5;" onclick="stopPitchRecorder()">⏹ Stop (<span id="recTimer">00:00</span>)</button>
+        </div>
+        <div class="row">
+          <button onclick="copyPitchText()">Copy Text</button>
+          <a id="pitchWaLink" href="#" target="_blank"><button class="blue">Send Text on WhatsApp</button></a>
+        </div>
+      </div>
+      <div id="pitchAudioPreview" style="margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <!-- PIN GATE MODAL (Shown only when DEAL_BRAIN_PIN is configured) -->
+  <div id="pinModal" style="display:none; position:fixed; inset:0; background:rgba(11,20,26,0.96); z-index:80; align-items:center; justify-content:center;">
+    <div class="card" style="width:360px; max-width:90vw; text-align:center;">
+      <h2 style="justify-content:center;">🔒 Deal Brain Broker PIN</h2>
+      <p class="muted" style="margin-bottom:12px;">Customer chats private hain. Continue karne ke liye apna PIN daalein.</p>
+      <input id="pinInput" type="password" placeholder="Enter PIN" onkeydown="if(event.key==='Enter') submitPin()" />
+      <button class="primary" style="width:100%; margin-top:10px;" onclick="submitPin()">Unlock Deal Brain</button>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:40; align-items:center; justify-content:center;">
+    <div class="card" style="width:450px; max-width:92vw;">
+      <div class="row" style="margin-bottom:10px;">
+        <strong>LeadPulse Sync &amp; AI Provider Settings</strong>
+        <button onclick="closeSettings()">✕</button>
+      </div>
+      <div style="display:grid; gap:10px;">
+        <div>
+          <label class="muted">Broker Name (as seen in WhatsApp export)</label>
+          <input id="setBrokerName" type="text" value="You" />
+        </div>
+        <div>
+          <label class="muted">LeadPulse Webhook URL (optional)</label>
+          <input id="setLeadPulseUrl" type="text" value="http://localhost:3001/api/webhook/leads" />
+        </div>
+        <div>
+          <label class="muted">Gemini API Key (optional — local hybrid works offline too)</label>
+          <input id="setGeminiKey" type="password" placeholder="AIza..." />
+        </div>
+        <div>
+          <label class="muted">OpenAI API Key (optional)</label>
+          <input id="setOpenAiKey" type="password" placeholder="sk-..." />
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <button style="border-color:var(--red); color:#fca5a5;" onclick="clearAllData()">🗑 Clear Pilot Data</button>
+          <button style="border-color:#a78bfa; color:#ddd6fe;" onclick="enableNotifications()">🔔 Enable Alerts</button>
+          <button id="installBtn" style="display:none; border-color:#fcd34d; color:#fcd34d;" onclick="installPWA()">📲 Install App</button>
+          <button class="primary" onclick="saveSettings()">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIDEO WALKTHROUGH TO PROPERTY REPORT MODE -->
+  <div class="container" id="mode-video" style="display:none;">
+    <section class="card">
+      <div class="row">
+        <div>
+          <h2>🎥 Video Walkthrough → Property Report <span class="pill">60-90 Sec Video</span></h2>
+          <p class="muted">Phone video upload karein: browser khud 6 best JPEG frames nikalega aur Hinglish listing + room details + visible defects (rough andaza) + matching buyers dega.</p>
+        </div>
+        <button class="primary" onclick="runDemoWalkthrough()">⚡ Try Demo 3BHK Walkthrough</button>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <input id="vidTitle" type="text" placeholder="Property Title (e.g. Gaur Saundaryam 3BHK)" style="max-width:230px;" />
+        <input id="vidLocality" type="text" placeholder="Locality (e.g. Sector 75, Noida)" value="Sector 75, Noida" style="max-width:180px;" />
+        <input id="vidBhk" type="number" placeholder="BHK" value="3" style="max-width:75px;" />
+        <input id="vidPrice" type="number" placeholder="Lakhs" value="85" style="max-width:85px;" />
+        <input id="vidFile" type="file" accept="video/*,.mp4,.mov,.webm" style="font-size:12px; max-width:220px;" />
+        <button class="primary" onclick="analyzeUploadedVideo()">Analyze Video</button>
+      </div>
+      <div id="videoFramesRow" style="display:flex; gap:10px; overflow-x:auto; margin-top:12px;"></div>
+    </section>
+
+      <div id="videoReportArea"></div>
+  </div>
+    </div><!-- /.app-main -->
+  </div><!-- /.app-shell -->
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let pendingVoiceDraft = null;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => t.style.display = 'none', 4000);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function channelTag(ch) {
+      if (ch === 'CALL') return '<span class="ch-badge">📞 CALL</span>';
+      if (ch === 'EMAIL') return '<span class="ch-badge">✉️ EMAIL</span>';
+      return '<span class="ch-badge">💬 WA</span>';
+    }
+
+    function toggleImportPanel(forceOpen) {
+      const panel = document.getElementById('importPanelBody');
+      const btn = document.getElementById('toggleImportBtn');
+      if (!panel) return;
+      const show = typeof forceOpen === 'boolean' ? forceOpen : panel.style.display === 'none';
+      panel.style.display = show ? 'block' : 'none';
+      if (btn) btn.textContent = show ? '✕ Hide Import' : '＋ Import Chats / Calls';
+      if (show) {
+        switchAppMode('memory');
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function formatSimpleMarkdown(str) {
+      return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    }
+
+    function switchIngestTab(tab) {
+      ['wa', 'call', 'email', 'sync'].forEach(t => {
+        document.getElementById(`ingestTab-${t}`).style.display = t === tab ? 'flex' : 'none';
+        document.getElementById(`tabBtn-${t}`).classList.toggle('active', t === tab);
+      });
+    }
+
+    async function simulateLiveWebhook() {
+      const payload = {
+        entry: [{
+          changes: [{
+            value: {
+              contacts: [{ wa_id: "919811199887", profile: { name: "Sandeep Arora" } }],
+              messages: [{
+                id: "wamid.demo." + Date.now(),
+                from: "919811199887",
+                timestamp: String(Math.floor(Date.now() / 1000)),
+                type: "text",
+                text: { body: "Hi bhai, Sector 76 Noida mein 2BHK chahiye 67 lakh tak, is weekend visit karna hai." }
+              }]
+            }
+          }]
+        }]
+      };
+      const res = await fetch('/api/webhook/whatsapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || 'Webhook failed');
+      showToast(`Live WhatsApp webhook received: ${data.importedMessages} message(s) auto-synced!`);
+      await refreshState();
+    }
+
+    let latestCallList = [];
+
+    async function refreshState() {
+      const hRes = await fetch('/api/health');
+      const health = await hRes.json();
+      if (health.pinRequired && !health.authenticated) {
+        document.getElementById('pinModal').style.display = 'flex';
+        return;
+      }
+      document.getElementById('pinModal').style.display = 'none';
+
+      const res = await fetch('/api/state');
+      if (res.status === 401) {
+        document.getElementById('pinModal').style.display = 'flex';
+        return;
+      }
+      const state = await res.json();
+      window._stateCache = state;  // Commission tracker thread dropdown ke liye
+      const ch = state.channelCounts || { WHATSAPP: 0, CALL: 0, EMAIL: 0 };
+      document.getElementById('statsText').textContent =
+        `${state.totalThreads} buyers • ${state.totalMessages} msgs\n${state.aiEngine}`;
+      const impLine = document.getElementById('importSummaryLine');
+      if (impLine) {
+        impLine.textContent = state.totalThreads > 0
+          ? `${state.totalThreads} buyers • ${ch.WHATSAPP} WA • ${ch.CALL} Calls • ${ch.EMAIL} Emails • ${state.totalPiiRedacted} PII masked`
+          : 'WhatsApp, Calls aur Emails import karein ya demo try karein';
+      }
+      document.getElementById('setBrokerName').value = state.brokerName || 'You';
+      document.getElementById('setLeadPulseUrl').value = state.leadPulseWebhookUrl || '';
+
+      latestCallList = state.callList || [];
+      window.latestInventory = state.inventory || [];
+      window.latestThreads = state.threads || [];
+      renderCallList(latestCallList);
+      renderReminders(state.reminders || []);
+      renderInventory(window.latestInventory);
+      populateRolePlaySelectors(window.latestInventory, window.latestThreads, state.rolePlaySessions || []);
+    }
+
+    function renderCallList(callList) {
+      const el = document.getElementById('callListArea');
+      if (!callList.length) {
+        el.innerHTML = '<p class="muted">Abhi koi chat loaded nahi hai. Upar "Load 2-Year Demo Chats" click karein.</p>';
+        return;
+      }
+
+      el.innerHTML = callList.map((item, idx) => {
+        const t = item.thread;
+        const budget = t.budgetMinLakhs ? `${t.budgetMinLakhs}-${t.budgetMaxLakhs}L` : 'Budget N/A';
+        const blockersHtml = t.signals.hiddenObjections.map(o => `
+          <div class="blocker-alert">
+            <strong>🔍 Chhupi Hui Baat:</strong> ${escapeHtml(o.summaryLine)}
+          </div>
+        `).join('');
+
+        const quotesHtml = item.quotes.map(q => `
+          <div class="quote-bubble">
+            <div class="quote-meta">${channelTag(q.channel)} ${escapeHtml(q.sender)} • ${escapeHtml(q.displayTime)}</div>
+            <div>${escapeHtml(q.quote)}</div>
+          </div>
+        `).join('');
+
+        const waNum = (t.phone || '').replace(/\D/g, '');
+        const waDraft = encodeURIComponent(t.signals.recommendedNextMessage);
+        const waUrl = `https://wa.me/${waNum}?text=${waDraft}`;
+        const waBtn = waNum
+          ? `<a href="${waUrl}" target="_blank"><button class="primary">📲 WhatsApp</button></a>`
+          : `<button class="primary" onclick="promptPhone('${t.threadId}', '${escapeHtml(t.buyerName)}', ${JSON.stringify(t.signals.recommendedNextMessage)})">📲 WhatsApp</button>`;
+        const channelsHtml = (t.channels || ['WHATSAPP']).map(channelTag).join('');
+
+        return `
+          <div class="signal-card stage-${t.stage}">
+            <div class="row">
+              <div>
+                <strong>#${idx + 1} ${escapeHtml(t.buyerName)}</strong>
+                <span class="muted">(${t.bhk ? t.bhk + 'BHK' : 'Property'} • ${escapeHtml(budget)})</span>
+              </div>
+              <div>${channelsHtml}<span class="badge b-${t.stage}">${t.stage} • ${t.callPriorityScore}</span></div>
+            </div>
+            <div class="muted" style="margin-top:4px;">${escapeHtml(t.callReason)} | Urgency: <strong>${t.signals.urgencyLevel}</strong></div>
+            ${blockersHtml}
+            ${quotesHtml}
+            <div class="draft-box">
+              <strong>Suggested Next WhatsApp:</strong><br/>
+              ${escapeHtml(t.signals.recommendedNextMessage)}
+            </div>
+            <div class="row" style="margin-top:8px;">
+              <div class="row">
+                <button class="amber" onclick="openPitchModal('${t.threadId}')">🎙️ 30s Pitch</button>
+                <button onclick="openBuyerTimeline('${t.threadId}')">Full History</button>
+                <button onclick="copyDraft('${t.threadId}')">Copy Draft</button>
+                <button style="background:rgba(167,139,250,0.14);border-color:#a78bfa;color:#ddd6fe;" onclick="openReminderModal('${t.threadId}', '${escapeHtml(t.buyerName)}')">⏰ Reminder</button>
+                ${waBtn}
+              </div>
+              <button class="blue" onclick="syncLeadPulse('${t.threadId}')">${t.syncedToLeadPulseAt ? '✓ Synced' : 'Sync → LeadPulse'}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderReminders(reminders) {
+      const el = document.getElementById('remindersArea');
+      if (!reminders.length) {
+        el.innerHTML = '';
+        return;
+      }
+      el.innerHTML = `
+        <div class="muted" style="margin-bottom:6px; font-weight:600;">Active Voice Reminders (${reminders.length})</div>
+        ${reminders.slice(0, 6).map(r => `
+          <div class="quote-bubble" style="opacity:${r.status === 'DONE' ? '0.55' : '1'};">
+            <div class="row">
+              <div class="quote-meta">⏰ ${escapeHtml(r.dueDateLabel)} — ${escapeHtml(r.buyerName)} (${r.status})</div>
+              <button style="padding:3px 8px;" onclick="toggleReminder('${r.id}')">${r.status === 'DONE' ? 'Reopen' : '✓ Done'}</button>
+            </div>
+            <div>${escapeHtml(r.note)}</div>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    function renderInventory(items) {
+      const el = document.getElementById('inventoryListArea');
+      if (!items.length) { el.innerHTML = '<p class="muted">No properties yet.</p>'; return; }
+      el.innerHTML = items.map(p => `
+        <div class="quote-bubble">
+          <div class="row">
+            <div class="quote-meta">🏠 ${escapeHtml(p.title)} • ${p.bhk}BHK • ₹${p.priceLakhs} Lakh</div>
+            <button style="padding:3px 8px;" onclick="deleteInventory('${p.id}')">Remove</button>
+          </div>
+          <div class="muted">${escapeHtml(p.locality)} — ${escapeHtml(p.highlights)}</div>
+        </div>
+      `).join('');
+    }
+
+    async function addInventoryProperty() {
+      const body = {
+        title: document.getElementById('invTitle').value.trim(),
+        locality: document.getElementById('invLocality').value.trim(),
+        bhk: Number(document.getElementById('invBhk').value) || 2,
+        priceLakhs: Number(document.getElementById('invPrice').value) || 65,
+        highlights: document.getElementById('invHighlights').value.trim() || 'Ready to move'
+      };
+      if (!body.title || !body.locality) return showToast('Title aur Locality bharna zaroori hai.');
+      await fetch('/api/video-report/add-inventory', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      document.getElementById('invTitle').value = '';
+      showToast('Property inventory mein add ho gayi!');
+      await refreshState();
+    }
+
+    async function deleteInventory(id) {
+      await fetch(`/api/inventory/${id}`, { method: 'DELETE' });
+      await refreshState();
+    }
+
+    async function toggleReminder(id) {
+      await fetch(`/api/reminders/${id}/toggle`, { method: 'POST' });
+      await refreshState();
+    }
+
+    function copyDraft(threadId) {
+      const item = latestCallList.find(x => x.thread.threadId === threadId);
+      if (item) copyText(item.thread.signals.recommendedNextMessage);
+    }
+
+    async function openBuyerTimeline(threadId) {
+      const item = latestCallList.find(x => x.thread.threadId === threadId);
+      const buyerName = item ? item.thread.buyerName : 'Buyer';
+      const res = await fetch(`/api/threads/${threadId}/messages`);
+      const data = await res.json();
+      document.getElementById('timelineTitle').textContent = `${buyerName} — Complete Omnichannel Timeline (${(data.messages || []).length} msgs)`;
+      document.getElementById('timelineBody').innerHTML = (data.messages || []).map(m => `
+        <div class="quote-bubble" style="border-left-color:${m.isBroker ? 'var(--blue)' : 'var(--wa-green)'};">
+          <div class="quote-meta">${channelTag(m.channel)} ${escapeHtml(m.sender)} • ${escapeHtml(m.displayTime)}</div>
+          <div style="white-space:pre-line;">${escapeHtml(m.maskedText)}</div>
+        </div>
+      `).join('');
+      document.getElementById('timelineModal').style.display = 'flex';
+    }
+
+    function closeTimelineModal() { document.getElementById('timelineModal').style.display = 'none'; }
+
+    function copyMorningCallSheet() {
+      if (!latestCallList.length) return showToast('Call list abhi khali hai.');
+      const lines = latestCallList.map((x, i) => {
+        const t = x.thread;
+        const bud = t.budgetMinLakhs ? `${t.budgetMinLakhs}-${t.budgetMaxLakhs}L` : 'N/A';
+        return `${i + 1}. ${t.buyerName} (${t.bhk || '?'}BHK, ${bud}) — ${t.callReason}`;
+      });
+      copyText(`📞 Aaj Ki Deal Brain Call Sheet:\n${lines.join('\n')}`);
+    }
+
+    async function submitPin() {
+      const pin = document.getElementById('pinInput').value;
+      const res = await fetch('/api/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin })
+      });
+      if (!res.ok) return showToast('Galat PIN.');
+      document.getElementById('pinInput').value = '';
+      await refreshState();
+    }
+
+    async function clearAllData() {
+      await fetch('/api/data/clear', { method: 'POST' });
+      closeSettings();
+      showToast('All pilot customer data cleared.');
+      await refreshState();
+    }
+
+    let activePitchThreadId = null;
+    let mediaRecorder = null;
+    let recChunks = [];
+    let recTimerInterval = null;
+    let recSeconds = 0;
+
+    async function openPitchModal(threadId) {
+      activePitchThreadId = threadId;
+      const sel = document.getElementById('pitchPropertySelect');
+      const inv = window.latestInventory || [];
+      sel.innerHTML = inv.map(p => `<option value="${p.id}">${escapeHtml(p.title)} (${p.bhk}BHK • ₹${p.priceLakhs}L)</option>`).join('');
+      document.getElementById('pitchAudioPreview').innerHTML = '';
+      document.getElementById('pitchModal').style.display = 'flex';
+      await fetchAndRenderPitch(threadId, null);
+    }
+
+    async function regeneratePitch() {
+      if (!activePitchThreadId) return;
+      const propId = document.getElementById('pitchPropertySelect').value || undefined;
+      await fetchAndRenderPitch(activePitchThreadId, propId);
+    }
+
+    async function fetchAndRenderPitch(threadId, propertyId) {
+      const visitSlot = document.getElementById('pitchSlotInput').value.trim() || 'kal shaam 5 baje';
+      const res = await fetch('/api/pitch/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ threadId, propertyId, visitSlot })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || 'Failed to build pitch');
+
+      document.getElementById('pitchModalTitle').textContent = `🎙️ 30s Personal Script — ${data.buyerName}`;
+      if (data.propertyId) document.getElementById('pitchPropertySelect').value = data.propertyId;
+      document.getElementById('pitchScriptArea').value = data.script30SecHinglish;
+      document.getElementById('pitchReadTimeLabel').textContent =
+        `~${data.estimatedReadSec} sec read (${data.engineUsed}) • ${data.consentReminder}`;
+
+      const item = latestCallList.find(x => x.thread.threadId === threadId);
+      const phone = item?.thread?.phone ? item.thread.phone.replace(/\D/g, '') : '';
+      document.getElementById('pitchWaLink').href = `https://wa.me/${phone}?text=${encodeURIComponent(data.script30SecHinglish)}`;
+
+      const quotesHtml = (data.evidenceQuotes || []).map(q => `
+        <div class="quote-bubble">
+          <div class="quote-meta">${channelTag(q.channel)} ${escapeHtml(q.sender)} • ${escapeHtml(q.displayTime)}</div>
+          <div>${escapeHtml(q.quote)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('pitchHooksArea').innerHTML = `
+        <div class="muted">Personal Hooks Found: <strong>${escapeHtml((data.matchedMemoryHooks || []).join(', ') || 'General budget/BHK')}</strong></div>
+        ${quotesHtml}
+      `;
+    }
+
+    function copyPitchText() {
+      copyText(document.getElementById('pitchScriptArea').value);
+    }
+
+    function closePitchModal() {
+      if (mediaRecorder && mediaRecorder.state === 'recording') stopPitchRecorder();
+      document.getElementById('pitchModal').style.display = 'none';
+    }
+
+    async function startPitchRecorder() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        return showToast('Audio recording Chrome/Edge/Mobile browser par chalti hai.');
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          const url = URL.createObjectURL(blob);
+          document.getElementById('pitchAudioPreview').innerHTML = `
+            <div class="confirm-banner">
+              <div class="row">
+                <strong>Recorded in Your Own Voice (${recSeconds}s)</strong>
+                <a href="${url}" download="buyer-voice-note.webm"><button class="primary">⬇ Download Voice Note</button></a>
+              </div>
+              <audio controls src="${url}" style="width:100%; margin-top:8px;"></audio>
+            </div>
+          `;
+        };
+        mediaRecorder.start();
+        recSeconds = 0;
+        document.getElementById('recTimer').textContent = '00:00';
+        document.getElementById('recStartBtn').style.display = 'none';
+        document.getElementById('recStopBtn').style.display = 'inline-block';
+        recTimerInterval = setInterval(() => {
+          recSeconds++;
+          document.getElementById('recTimer').textContent = `00:${String(recSeconds).padStart(2, '0')}`;
+        }, 1000);
+      } catch {
+        showToast('Microphone permission denied.');
+      }
+    }
+
+    function stopPitchRecorder() {
+      clearInterval(recTimerInterval);
+      if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+      document.getElementById('recStartBtn').style.display = 'inline-block';
+      document.getElementById('recStopBtn').style.display = 'none';
+    }
+
+    async function loadSampleChats() {
+      const consentAccepted = document.getElementById('consentCheck').checked;
+      const res = await fetch('/api/ingest/sample', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ consentAccepted })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error);
+      showToast(`Loaded ${data.importedMessages} messages across ${data.totalThreads} buyers!`);
+      await refreshState();
+      await quickAsk('Aaj kis ko call karun jo deal close kar sakta hai?');
+    }
+
+    async function uploadSelectedFiles() {
+      const input = document.getElementById('chatFiles');
+      const consentAccepted = document.getElementById('consentCheck').checked;
+      if (!input.files.length) return showToast('Pehle .txt ya .zip WhatsApp export select karein.');
+
+      const files = [];
+      for (const file of input.files) {
+        if (file.name.toLowerCase().endsWith('.zip')) {
+          const buf = await file.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let binary = '';
+          for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+          files.push({ fileName: file.name, zipBase64: btoa(binary) });
+        } else {
+          files.push({ fileName: file.name, contentText: await file.text() });
+        }
+      }
+
+      const res = await fetch('/api/ingest/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ consentAccepted, files })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error);
+      showToast(`Imported ${data.importedMessages} messages (${data.totalRedacted} PII masked)!`);
+      await refreshState();
+    }
+
+    async function uploadCallRecording() {
+      const consentAccepted = document.getElementById('consentCheck').checked;
+      const buyerName = document.getElementById('callBuyerInput').value.trim() || 'Call Buyer';
+      const fileInput = document.getElementById('callAudioFile');
+      const transcriptText = document.getElementById('callTranscriptInput').value.trim();
+
+      let audioFileName, audioBase64, mimeType;
+      if (fileInput.files.length > 0) {
+        const file = fileInput.files[0];
+        audioFileName = file.name;
+        mimeType = file.type || 'audio/mpeg';
+        if (file.name.toLowerCase().endsWith('.txt') && !transcriptText) {
+          document.getElementById('callTranscriptInput').value = await file.text();
+        } else {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          let bin = '';
+          for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          audioBase64 = btoa(bin);
+        }
+      }
+
+      const res = await fetch('/api/ingest/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          consentAccepted,
+          buyerName,
+          audioFileName,
+          audioBase64,
+          mimeType,
+          transcriptText: document.getElementById('callTranscriptInput').value.trim() || undefined
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error);
+      showToast(`Call saved (${data.importedMessages} turns via ${data.transcriptionSource})!`);
+      await refreshState();
+    }
+
+    async function uploadEmail() {
+      const consentAccepted = document.getElementById('consentCheck').checked;
+      const fileInput = document.getElementById('emailFile');
+      let rawEmlOrText = document.getElementById('emailTextInput').value.trim();
+      let fileName;
+      if (!rawEmlOrText && fileInput.files.length > 0) {
+        fileName = fileInput.files[0].name;
+        rawEmlOrText = await fileInput.files[0].text();
+      }
+      if (!rawEmlOrText) return showToast('Pehle .eml file select karein ya email paste karein.');
+
+      const res = await fetch('/api/ingest/email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ consentAccepted, fileName, rawEmlOrText })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error);
+      showToast(`Email saved (${data.subject})!`);
+      await refreshState();
+    }
+
+    async function quickAsk(q) {
+      document.getElementById('questionInput').value = q;
+      await askQuestion();
+    }
+
+    async function askQuestion() {
+      const question = document.getElementById('questionInput').value.trim();
+      if (!question) return;
+      const res = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question })
+      });
+      const data = await res.json();
+      document.getElementById('latencyBadge').textContent = `${data.latencyMs}ms • ${data.engineUsed}`;
+
+      const quotes = (data.citations || []).map(c => `
+        <div class="quote-bubble">
+          <div class="quote-meta">${channelTag(c.channel)} ${escapeHtml(c.buyerName)} (${escapeHtml(c.sender)}) • ${escapeHtml(c.displayTime)}</div>
+          <div>${escapeHtml(c.quote)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('answerArea').innerHTML = `
+        <div class="answer-box">${formatSimpleMarkdown(data.answerHinglish)}</div>
+        <div class="muted" style="margin-top:8px;">Source Proofs — WhatsApp / Call / Email (${(data.citations || []).length}):</div>
+        ${quotes || '<p class="muted" style="margin-top:4px;">No source quotes matched.</p>'}
+        <p class="muted" style="margin-top:8px;">ℹ ${escapeHtml(data.disclaimer)}</p>
+      `;
+    }
+
+    function fillSampleVoice() {
+      document.getElementById('voiceNoteInput').value =
+        'Gupta ji ko 3BHK dikhaya, unko kitchen pasand aaya par 90 lakh zyada laga, parso phir baat karni hai.';
+      parseVoiceVisit();
+    }
+
+    async function parseVoiceVisit() {
+      const transcript = document.getElementById('voiceNoteInput').value.trim();
+      if (!transcript) return showToast('Pehle voice note bolein ya type karein.');
+      const res = await fetch('/api/voice-visit/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transcript })
+      });
+      const draft = await res.json();
+      if (!res.ok) return showToast(draft.error);
+      pendingVoiceDraft = draft;
+
+      const propsHtml = (draft.suggestedProperties || []).map(p => `
+        <div class="quote-bubble">
+          <div class="quote-meta">🏠 ${escapeHtml(p.title)} — ₹${p.priceLakhs} Lakh</div>
+          <div class="muted">${escapeHtml(p.locality)} • ${escapeHtml(p.highlights)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('voiceDraftArea').innerHTML = `
+        <div class="confirm-banner">
+          <div style="font-size:13px; font-weight:700; color:#5eead4;">1-Line Verification (Confirm before saving)</div>
+          <div style="margin:6px 0; font-size:13px;">${escapeHtml(draft.oneLineConfirmation)}</div>
+          <div class="draft-box">
+            <strong>WhatsApp Follow-Up Draft (${escapeHtml(draft.reminderDueLabel)}):</strong><br/>
+            ${escapeHtml(draft.followUpWhatsAppDraft)}
+          </div>
+          <div style="margin-top:8px;">
+            <strong style="font-size:12px;">Budget-Matched Alternate Properties (${(draft.suggestedProperties || []).length}):</strong>
+            ${propsHtml || '<p class="muted">No matching inventory found below this price.</p>'}
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button onclick="copyText(${JSON.stringify(draft.followUpWhatsAppDraft)})">Copy Follow-Up</button>
+            <button class="primary" onclick="confirmVoiceVisit()">✓ Confirm &amp; Save Memory + Reminder</button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function confirmVoiceVisit() {
+      if (!pendingVoiceDraft) return;
+      const res = await fetch('/api/voice-visit/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(pendingVoiceDraft)
+      });
+      if (!res.ok) return showToast('Could not save visit note.');
+      document.getElementById('voiceDraftArea').innerHTML = '';
+      pendingVoiceDraft = null;
+      showToast('Site visit note saved to Deal Brain & Reminder scheduled!');
+      await refreshState();
+    }
+
+    async function syncLeadPulse(threadId) {
+      const res = await fetch(`/api/threads/${threadId}/sync-leadpulse`, { method: 'POST' });
+      const data = await res.json();
+      showToast(data.deliveryMessage || 'Synced!');
+      await refreshState();
+    }
+
+    function startMic(targetInputId) {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        return showToast('Browser Voice Mic Chrome/Edge par chalta hai — aap type bhi kar sakte hain.');
+      }
+      const rec = new SpeechRec();
+      rec.lang = 'hi-IN';
+      rec.interimResults = false;
+      rec.onresult = (event) => {
+        const text = event.results[0][0].transcript;
+        document.getElementById(targetInputId).value = text;
+        showToast('Voice captured!');
+      };
+      rec.onerror = () => showToast('Mic error ya permission denied.');
+      rec.start();
+      showToast('Listening (Hinglish / Hindi)...');
+    }
+
+    function copyText(txt) {
+      navigator.clipboard?.writeText(txt);
+      showToast('Copied to clipboard!');
+    }
+
+    function openSettings() { document.getElementById('settingsModal').style.display = 'flex'; }
+    function closeSettings() { document.getElementById('settingsModal').style.display = 'none'; }
+
+    async function saveSettings() {
+      const body = {
+        brokerName: document.getElementById('setBrokerName').value,
+        leadPulseWebhookUrl: document.getElementById('setLeadPulseUrl').value,
+        geminiApiKey: document.getElementById('setGeminiKey').value,
+        openaiApiKey: document.getElementById('setOpenAiKey').value,
+      };
+      await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      closeSettings();
+      showToast('Settings saved!');
+      await refreshState();
+    }
+
+    let lastVideoReport = null;
+    let extractedFrames = [];
+
+    const MODE_META = {
+      briefing:  { title: 'Aaj Ka Plan', sub: 'Daily priorities, silence alerts & top closing opportunities' },
+      memory:    { title: 'Buyer Memory & Search', sub: 'WhatsApp, calls aur emails ki smart Hinglish yaaddasht' },
+      ecosystem: { title: 'Central Ecosystem Hub', sub: 'DealBrain ↔ LeadPulse CRM ↔ BuilderPulse live bridge' },
+      deals:     { title: 'Commission Tracker', sub: 'Har deal, payout percentage aur discrepancy shield' },
+      video:     { title: 'Video Walkthrough Report', sub: 'Phone video se instant listing, defects & buyer matches' },
+      staging:   { title: 'Virtual Room Staging', sub: 'Khaali flat photo ko Indian Modern / Traditional preview dein' },
+      roleplay:  { title: 'Tough Buyer Practice', sub: 'Ziddi buyer objections ke saath pitch scorecard practice' },
+      inventory: { title: 'My Property Inventory', sub: 'Voice copilot & video matcher isi inventory se match karte hain' },
+    };
+
+    function switchAppMode(mode) {
+      ['briefing', 'memory', 'video', 'staging', 'roleplay', 'inventory', 'deals', 'ecosystem'].forEach(m => {
+        document.getElementById(`mode-${m}`).style.display = m === mode ? 'grid' : 'none';
+        const nb = document.getElementById(`navBtn-${m}`);
+        if (nb) nb.classList.toggle('active', m === mode);
+        const bn = document.getElementById(`bnav-${m}`);
+        if (bn) bn.classList.toggle('active', m === mode);
+      });
+      // Update topbar contextual title & subtitle
+      const meta = MODE_META[mode];
+      if (meta) {
+        const tEl = document.getElementById('topbarTitle');
+        const sEl = document.getElementById('topbarSubtitle');
+        if (tEl) tEl.textContent = meta.title;
+        if (sEl) sEl.textContent = meta.sub;
+      }
+      // Highlight More button on mobile for secondary tools
+      const moreBtn = document.getElementById('bnav-more');
+      if (moreBtn) moreBtn.classList.toggle('active', ['video', 'staging', 'roleplay', 'inventory'].includes(mode));
+      // bottom nav active state
+      ['briefing','memory','ecosystem','deals'].forEach(m => {
+        const bn = document.getElementById(`bnav-${m}`);
+        if (bn) bn.classList.toggle('active', m === mode);
+      });
+      if (mode === 'briefing') loadBriefing();
+      if (mode === 'deals') loadDeals();
+      if (mode === 'ecosystem') loadEcosystem();
+      // close more menu if open
+      document.getElementById('moreMenu').style.display = 'none';
+      // update URL param without reload
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', mode);
+      history.replaceState({}, '', url.toString());
+    }
+
+    function toggleMoreMenu() {
+      const m = document.getElementById('moreMenu');
+      m.style.display = m.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function drawDemoEmptyRoom(canvas) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      // Back wall
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(0, 0, w, h * 0.68);
+      // Side perspective walls
+      ctx.fillStyle = '#d1d5db';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(90, 45); ctx.lineTo(90, h * 0.68); ctx.lineTo(0, h * 0.85); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(w, 0); ctx.lineTo(w - 90, 45); ctx.lineTo(w - 90, h * 0.68); ctx.lineTo(w, h * 0.85); ctx.closePath(); ctx.fill();
+      // Balcony window
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(w * 0.34, 55, w * 0.32, h * 0.42);
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 4;
+      ctx.strokeRect(w * 0.34, 55, w * 0.32, h * 0.42);
+      // Vitrified tile floor
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, h * 0.68, w, h * 0.32);
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 64) {
+        ctx.beginPath(); ctx.moveTo(x, h * 0.68); ctx.lineTo(x + (x - w / 2) * 0.4, h); ctx.stroke();
+      }
+      ctx.fillStyle = '#475569'; ctx.font = 'bold 14px sans-serif';
+      ctx.fillText('KHAALI FLAT (UNFURNISHED)', 18, 28);
+    }
+
+    function compositeFurnitureAndWatermark(canvas, sourceImgOrCanvas, style, watermarkText) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.drawImage(sourceImgOrCanvas, 0, 0, w, h);
+
+      // Apply Indian style furniture preview if using local canvas stager
+      if (style) {
+        const palette = style === 'INDIAN_TRADITIONAL'
+          ? { sofa: '#92400e', cushion: '#f59e0b', rug: '#b91c1c', curtain: '#d97706', wood: '#451a03' }
+          : style === 'BUDGET_SMART'
+            ? { sofa: '#475569', cushion: '#38bdf8', rug: '#cbd5e1', curtain: '#94a3b8', wood: '#78350f' }
+            : { sofa: '#d6d3d1', cushion: '#0f766e', rug: '#e7e5e4', curtain: '#fef3c7', wood: '#7c2d12' };
+
+        // Warm ambient light tint
+        ctx.fillStyle = 'rgba(255, 220, 170, 0.08)';
+        ctx.fillRect(0, 0, w, h);
+        // Floor-length curtains
+        ctx.fillStyle = palette.curtain;
+        ctx.fillRect(w * 0.29, 45, 36, h * 0.56);
+        ctx.fillRect(w * 0.66, 45, 36, h * 0.56);
+        // Rug
+        ctx.fillStyle = palette.rug;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.24, h * 0.78); ctx.lineTo(w * 0.76, h * 0.78);
+        ctx.lineTo(w * 0.86, h * 0.96); ctx.lineTo(w * 0.14, h * 0.96);
+        ctx.closePath(); ctx.fill();
+        // Sofa base & cushions
+        ctx.fillStyle = palette.wood;
+        ctx.fillRect(w * 0.27, h * 0.61, w * 0.46, 56);
+        ctx.fillStyle = palette.sofa;
+        ctx.fillRect(w * 0.28, h * 0.53, w * 0.44, 52);
+        // Accent cushions
+        ctx.fillStyle = palette.cushion;
+        ctx.fillRect(w * 0.30, h * 0.55, 26, 26);
+        ctx.fillRect(w * 0.65, h * 0.55, 26, 26);
+        // Center table
+        ctx.fillStyle = palette.wood;
+        ctx.fillRect(w * 0.40, h * 0.78, w * 0.20, 26);
+        // Indoor plant on left
+        ctx.fillStyle = '#9a3412'; ctx.fillRect(w * 0.16, h * 0.64, 28, 34);
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath(); ctx.arc(w * 0.16 + 14, h * 0.59, 24, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // MANDATORY NON-REMOVABLE PIXEL WATERMARK (Legal & Ethical Transparency)
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillRect(0, h - 38, w, 38);
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'bold 14px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(watermarkText, w / 2, h - 14);
+      // Subtle diagonal watermark across center
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(-0.22);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.font = 'bold 22px Inter, sans-serif';
+      ctx.fillText('AI-GENERATED VISUALIZATION', 0, 0);
+      ctx.restore();
+    }
+
+    async function runDemoStaging() {
+      const beforeCanvas = document.getElementById('stgBeforeCanvas');
+      beforeCanvas.style.display = 'block';
+      drawDemoEmptyRoom(beforeCanvas);
+      const b64 = beforeCanvas.toDataURL('image/jpeg', 0.85);
+      await callStagingApi(beforeCanvas, b64, 'image/jpeg');
+    }
+
+    async function generateRoomStaging() {
+      const fileInput = document.getElementById('stgFile');
+      const beforeCanvas = document.getElementById('stgBeforeCanvas');
+      if (!fileInput.files.length) {
+        return runDemoStaging();
+      }
+      const file = fileInput.files[0];
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = async () => {
+        beforeCanvas.style.display = 'block';
+        const ctx = beforeCanvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, beforeCanvas.width, beforeCanvas.height);
+        URL.revokeObjectURL(url);
+        const b64 = beforeCanvas.toDataURL('image/jpeg', 0.85);
+        await callStagingApi(beforeCanvas, b64, 'image/jpeg');
+      };
+      img.src = url;
+    }
+
+    async function callStagingApi(beforeCanvas, imageBase64, mimeType) {
+      const body = {
+        propertyTitle: document.getElementById('stgPropTitle').value.trim() || 'Flat',
+        roomType: document.getElementById('stgRoomType').value,
+        style: document.getElementById('stgStyle').value,
+        imageBase64,
+        mimeType
+      };
+      const res = await fetch('/api/staging/generate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      const afterCanvas = document.getElementById('stgAfterCanvas');
+
+      if (data.generatedImageDataUrl) {
+        const aiImg = new Image();
+        aiImg.onload = () => {
+          compositeFurnitureAndWatermark(afterCanvas, aiImg, null, data.mandatoryWatermarkText);
+          updateStagedDownload(afterCanvas);
+        };
+        aiImg.src = data.generatedImageDataUrl;
+      } else {
+        compositeFurnitureAndWatermark(afterCanvas, beforeCanvas, data.style, data.mandatoryWatermarkText);
+        updateStagedDownload(afterCanvas);
+      }
+
+      window.lastStagingCaption = data.whatsappCaptionHinglish;
+      const itemsHtml = (data.furnitureItems || []).map(it => `<li>${escapeHtml(it)}</li>`).join('');
+      document.getElementById('stgDetailsArea').innerHTML = `
+        <div class="blocker-alert" style="margin-top:0; margin-bottom:10px;">
+          <strong>Mandatory Transparency:</strong> ${escapeHtml(data.mandatoryWatermarkText)} (${escapeHtml(data.engineUsed)})
+        </div>
+        <div class="quote-bubble">
+          <div class="quote-meta">${escapeHtml(data.styleTitle)} • ${escapeHtml(data.estimatedDecorRangeInr)}</div>
+          <div>${escapeHtml(data.roomAnalysis)}</div>
+          <ul style="margin:6px 0 0 18px; font-size:12px;">${itemsHtml}</ul>
+        </div>
+        <div class="draft-box" style="white-space:pre-line; margin-top:10px;">${escapeHtml(data.whatsappCaptionHinglish)}</div>
+        <div class="row" style="margin-top:10px;">
+          <button class="primary" onclick="copyText(window.lastStagingCaption)">Copy WhatsApp Caption</button>
+        </div>
+      `;
+      showToast(`Room staged (${data.styleTitle}) with permanent AI watermark!`);
+    }
+
+    function updateStagedDownload(canvas) {
+      const link = document.getElementById('stgDownloadLink');
+      link.href = canvas.toDataURL('image/jpeg', 0.9);
+      link.style.display = 'inline-block';
+    }
+
+    let activeRpSession = null;
+
+    function populateRolePlaySelectors(inventory, threads, sessions) {
+      const propSel = document.getElementById('rpPropertySelect');
+      propSel.innerHTML = inventory.map(p => `<option value="${p.id}">${escapeHtml(p.title)} (₹${p.priceLakhs}L)</option>`).join('');
+
+      const thrSel = document.getElementById('rpThreadSelect');
+      thrSel.innerHTML = '<option value="">Persona Only (Standard)</option>' +
+        threads.map(t => `<option value="${t.threadId}">Real Buyer: ${escapeHtml(t.buyerName)}</option>`).join('');
+
+      const histEl = document.getElementById('rpHistoryArea');
+      if (!sessions.length) {
+        histEl.innerHTML = '<p class="muted">No team sessions yet.</p>';
+      } else {
+        histEl.innerHTML = sessions.slice(0, 5).map(s => `
+          <div class="quote-bubble">
+            <div class="row">
+              <div class="quote-meta">${escapeHtml(s.repName)} vs ${escapeHtml(s.personaTitle)}</div>
+              <span class="badge ${s.evaluation?.overallScore >= 75 ? 'b-COLD' : 'b-HOT'}">${s.evaluation ? s.evaluation.overallScore + '/100' : s.status}</span>
+            </div>
+            <div class="muted">${escapeHtml(s.propertyTitle)} • ${s.turns.length} turns</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function speakIfEnabled(text) {
+      if (!document.getElementById('rpTtsToggle')?.checked) return;
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'hi-IN';
+      u.rate = 1.02;
+      window.speechSynthesis.speak(u);
+    }
+
+    function renderRolePlayChat(session) {
+      const area = document.getElementById('rpChatArea');
+      area.innerHTML = session.turns.map(t => `
+        <div class="quote-bubble" style="border-left-color:${t.role === 'BUYER' ? 'var(--amber)' : 'var(--wa-green)'}; background:${t.role === 'BUYER' ? 'var(--wa-bubble-in)' : 'var(--wa-bubble-out)'};">
+          <div class="quote-meta">${t.role === 'BUYER' ? '😤 Tough Buyer' : '🧑‍💼 ' + escapeHtml(session.repName)}</div>
+          <div>${escapeHtml(t.text)}</div>
+        </div>
+      `).join('');
+      area.scrollTop = area.scrollHeight;
+    }
+
+    async function startRolePlay() {
+      const body = {
+        repName: document.getElementById('rpRepName').value.trim() || 'Sales Rep',
+        personaId: document.getElementById('rpPersona').value,
+        propertyId: document.getElementById('rpPropertySelect').value || undefined,
+        threadId: document.getElementById('rpThreadSelect').value || undefined,
+      };
+      const res = await fetch('/api/roleplay/start', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      activeRpSession = data.session;
+      document.getElementById('rpFinishBtn').style.display = 'inline-block';
+      document.getElementById('rpHintBadge').textContent = 'Active';
+      document.getElementById('rpScorecardArea').innerHTML = '<p class="muted">2-3 turns practice karke "Finish & Get Scorecard" dabao.</p>';
+      renderRolePlayChat(activeRpSession);
+      if (activeRpSession.turns[0]) speakIfEnabled(activeRpSession.turns[0].text);
+    }
+
+    async function sendRolePlayTurn() {
+      if (!activeRpSession) return showToast('Pehle "Start Practice" click karein.');
+      const input = document.getElementById('rpInput');
+      const message = input.value.trim();
+      if (!message) return;
+      input.value = '';
+
+      const res = await fetch('/api/roleplay/turn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: activeRpSession.sessionId, message })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error);
+      activeRpSession = data.session;
+      document.getElementById('rpHintBadge').textContent = data.hint;
+      renderRolePlayChat(activeRpSession);
+      speakIfEnabled(data.buyerReply);
+    }
+
+    async function evaluateRolePlay() {
+      if (!activeRpSession) return;
+      const res = await fetch('/api/roleplay/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: activeRpSession.sessionId })
+      });
+      const data = await res.json();
+      activeRpSession = data.session;
+      const ev = data.evaluation;
+      document.getElementById('rpFinishBtn').style.display = 'none';
+
+      document.getElementById('rpScorecardArea').innerHTML = `
+        <div class="confirm-banner">
+          <div class="row">
+            <strong style="font-size:18px;">Score: ${ev.overallScore} / 100</strong>
+            <span class="badge ${ev.verdictBadge === 'DEAL_CLOSER' ? 'b-COLD' : 'b-HOT'}">${ev.verdictBadge}</span>
+          </div>
+          <div class="muted" style="margin:6px 0;">
+            Objection Handling: <strong>${ev.objectionHandlingScore}</strong> |
+            Value Reframing: <strong>${ev.valueReframingScore}</strong> |
+            Discovery: <strong>${ev.discoveryScore}</strong> |
+            Closing: <strong>${ev.closingScore}</strong>
+          </div>
+          ${ev.mistakes.map(m => `<div class="blocker-alert">⚠️ ${escapeHtml(m)}</div>`).join('')}
+          ${ev.strengths.map(s => `<div class="quote-bubble">✅ ${escapeHtml(s)}</div>`).join('')}
+          <div class="draft-box" style="margin-top:8px;">
+            <strong>Yahan Yeh Bolna Chahiye Tha:</strong><br/>
+            ${escapeHtml(ev.suggestedBetterResponse)}
+          </div>
+        </div>
+      `;
+      await refreshState();
+    }
+
+    async function extractVideoFramesClientSide(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.muted = true;
+        video.playsInline = true;
+        video.src = url;
+
+        video.onloadedmetadata = async () => {
+          const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 10;
+          const count = 6;
+          const canvas = document.createElement('canvas');
+          const scale = Math.min(1, 720 / (video.videoWidth || 720));
+          canvas.width = Math.round((video.videoWidth || 640) * scale);
+          canvas.height = Math.round((video.videoHeight || 360) * scale);
+          const ctx = canvas.getContext('2d');
+          const frames = [];
+
+          for (let i = 0; i < count; i++) {
+            const targetTime = Math.min(duration - 0.1, (duration / (count + 1)) * (i + 1));
+            await new Promise((res) => {
+              video.onseeked = () => res();
+              video.currentTime = targetTime;
+            });
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+            const mins = Math.floor(targetTime / 60);
+            const secs = Math.floor(targetTime % 60);
+            frames.push({
+              index: i,
+              timestampLabel: `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`,
+              jpegBase64: dataUrl
+            });
+          }
+          URL.revokeObjectURL(url);
+          resolve(frames);
+        };
+        video.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('Could not decode video file in browser.'));
+        };
+      });
+    }
+
+    function renderFrameStrip(frames, bestIndices) {
+      const el = document.getElementById('videoFramesRow');
+      if (!frames.length) { el.innerHTML = ''; return; }
+      const bestSet = new Set(bestIndices || []);
+      el.innerHTML = frames.map(f => `
+        <div class="card" style="min-width:155px; padding:8px; border-color:${bestSet.has(f.index) ? 'var(--wa-green)' : 'var(--border)'};">
+          <img src="${f.jpegBase64}" style="width:140px; height:90px; object-fit:cover; border-radius:6px;" />
+          <div class="row" style="margin-top:6px;">
+            <span class="muted">#${f.index + 1} (${f.timestampLabel})</span>
+            <a href="${f.jpegBase64}" download="frame-${f.index + 1}.jpg"><button style="padding:3px 7px;">⬇</button></a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function analyzeUploadedVideo() {
+      const fileInput = document.getElementById('vidFile');
+      extractedFrames = [];
+      if (fileInput.files.length > 0) {
+        showToast('Extracting 6 frames from video...');
+        try {
+          extractedFrames = await extractVideoFramesClientSide(fileInput.files[0]);
+        } catch (err) {
+          showToast(err.message);
+        }
+      }
+      await callVideoAnalyzeApi(extractedFrames);
+    }
+
+    async function runDemoWalkthrough() {
+      extractedFrames = [];
+      document.getElementById('vidTitle').value = 'Apex Golf Avenue 3BHK Garden View';
+      document.getElementById('vidLocality').value = 'Sector 75, Noida';
+      document.getElementById('vidBhk').value = 3;
+      document.getElementById('vidPrice').value = 84;
+      await callVideoAnalyzeApi([]);
+    }
+
+    async function callVideoAnalyzeApi(frames) {
+      const body = {
+        propertyTitle: document.getElementById('vidTitle').value.trim() || undefined,
+        locality: document.getElementById('vidLocality').value.trim(),
+        bhk: Number(document.getElementById('vidBhk').value) || 3,
+        askingPriceLakhs: Number(document.getElementById('vidPrice').value) || 85,
+        frames
+      };
+      const res = await fetch('/api/video-report/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const r = await res.json();
+      lastVideoReport = r;
+      renderFrameStrip(frames, r.bestFrameIndices);
+      renderVideoReport(r);
+      showToast(`Property Report ready (${r.engineUsed})!`);
+    }
+
+    function renderVideoReport(r) {
+      const roomsHtml = (r.rooms || []).map(rm => `
+        <div class="quote-bubble">
+          <div class="quote-meta">🚪 ${escapeHtml(rm.roomName)} • ${escapeHtml(rm.estimatedSize)}</div>
+          <div>Roshni: ${escapeHtml(rm.lighting)} | Condition: ${escapeHtml(rm.condition)}</div>
+        </div>
+      `).join('');
+
+      const defectsHtml = (r.defects || []).map(d => `
+        <div class="blocker-alert">
+          <strong>⚠️ ${escapeHtml(d.area)}:</strong> ${escapeHtml(d.observation)}<br/>
+          <span>Rough Repair Andaza: <strong>${escapeHtml(d.roughRepairRangeInr)}</strong> — ${escapeHtml(d.advisoryNote)}</span>
+        </div>
+      `).join('');
+
+      const buyersHtml = (r.matchedBuyers || []).map(b => `
+        <div class="quote-bubble">
+          <div class="quote-meta">🎯 ${escapeHtml(b.buyerName)} (${escapeHtml(b.budgetLabel)})</div>
+          <div>${escapeHtml(b.matchReason)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('videoReportArea').innerHTML = `
+        <div class="blocker-alert" style="margin-bottom:12px;">
+          <strong>Important Advisory:</strong> ${escapeHtml(r.visualDisclaimer)} (Mode: ${escapeHtml(r.engineUsed)})
+        </div>
+        <div class="grid-2">
+          <div style="display:grid; gap:14px;">
+            <section class="card">
+              <div class="row">
+                <h2>WhatsApp Ready Hinglish Listing</h2>
+                <button onclick="copyText(${JSON.stringify(r.whatsappListing)})">Copy</button>
+              </div>
+              <div class="draft-box" style="white-space:pre-line;">${escapeHtml(r.whatsappListing)}</div>
+              <h2 style="margin-top:14px;">99acres / MagicBricks Listing</h2>
+              <div class="quote-bubble">${escapeHtml(r.portal99AcresListing)}</div>
+              <div class="row" style="margin-top:12px;">
+                <button onclick="copyText(${JSON.stringify(r.portal99AcresListing)})">Copy Portal Listing</button>
+                <button class="primary" onclick="addReportToInventory()">+ Add Flat to Deal Brain Inventory</button>
+              </div>
+            </section>
+          </div>
+          <div style="display:grid; gap:14px;">
+            <section class="card">
+              <h2>Kamron ki Detail (${(r.rooms || []).length})</h2>
+              ${roomsHtml}
+              <h2 style="margin-top:14px;">Dikhne Wali Problems (Rough Andaza)</h2>
+              ${defectsHtml}
+            </section>
+            <section class="card">
+              <h2>🎯 Matching Buyers Already in Your Chats (${(r.matchedBuyers || []).length})</h2>
+              ${buyersHtml || '<p class="muted">Pehle Memory tab mein Demo Data ya WhatsApp chats load karein.</p>'}
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    async function addReportToInventory() {
+      if (!lastVideoReport) return;
+      const res = await fetch('/api/video-report/add-inventory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: lastVideoReport.propertyTitle,
+          locality: lastVideoReport.locality,
+          bhk: lastVideoReport.bhk,
+          priceLakhs: lastVideoReport.askingPriceLakhs,
+          highlights: lastVideoReport.portal99AcresListing.slice(0, 120)
+        })
+      });
+      if (!res.ok) return showToast('Could not add to inventory.');
+      showToast('Property added to Deal Brain Inventory! Voice Copilot will now suggest it.');
+      await refreshState();
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    // ─── PWA Push Notifications + Silence Alert Check ────────────────────────
+
+    async function requestNotificationPermission() {
+      if (!('Notification' in window)) return false;
+      if (Notification.permission === 'granted') return true;
+      if (Notification.permission === 'denied') return false;
+      const result = await Notification.requestPermission();
+      return result === 'granted';
+    }
+
+    async function sendLocalNotification(title, body, tag = 'dealbrain', url = '/') {
+      const granted = await requestNotificationPermission();
+      if (!granted) return;
+      const reg = await navigator.serviceWorker.ready;
+      reg.showNotification(title, {
+        body,
+        icon: '/icon.svg',
+        badge: '/icon.svg',
+        tag,
+        data: { url },
+        requireInteraction: false,
+      });
+    }
+
+    // Silence alert check — broker ke browser mein har 30 min mein run karta hai
+    async function checkSilenceAlerts() {
+      try {
+        const res = await fetch('/api/silence-alerts?days=7');
+        if (!res.ok) return;
+        const { alerts } = await res.json();
+        if (!alerts || alerts.length === 0) return;
+
+        // Sirf ek notification — top alert ka
+        const top = alerts[0];
+        const name = top.thread.buyerName;
+        const days = top.silenceDays;
+        const body = `${name} — ${days} din se koi contact nahi! Aaj call karein.`;
+
+        await sendLocalNotification(
+          `⚠️ Silence Alert: ${name}`,
+          body,
+          `silence-${top.thread.threadId}`,
+          '/?mode=briefing'
+        );
+
+        // Briefing tab open ho toh wahan bhi highlight karo
+        if (document.getElementById('mode-briefing').style.display !== 'none') {
+          loadBriefing();
+        }
+      } catch (_) {}
+    }
+
+    // Pehli baar app open hone par 5 sec baad check, phir har 30 min
+    setTimeout(checkSilenceAlerts, 5000);
+    setInterval(checkSilenceAlerts, 30 * 60 * 1000);
+
+    // Bell icon ka state update karo on load
+    (function updateNotifBell() {
+      const btn = document.getElementById('notifBtn');
+      if (!btn || !('Notification' in window)) return;
+      if (Notification.permission === 'granted') {
+        btn.textContent = '🔔';
+        btn.title = 'Notifications ON — Silence alerts active';
+        btn.style.color = '#5eead4';
+      } else if (Notification.permission === 'denied') {
+        btn.textContent = '🔕';
+        btn.title = 'Notifications blocked — Browser settings mein allow karein';
+        btn.style.color = '#fca5a5';
+      }
+    })();
+
+    // Notification permission button (settings modal se trigger hoga)
+    async function enableNotifications() {
+      const granted = await requestNotificationPermission();
+      if (granted) {
+        showToast('🔔 Notifications ON! Silence alerts milenge.');
+        // Test notification
+        await sendLocalNotification(
+          '✅ Deal Brain Notifications Active',
+          'Aaj se 7-din silence alerts browser mein aayenge.',
+          'test-notif'
+        );
+      } else {
+        showToast('Notifications block hain. Browser settings mein allow karein.');
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('shared') === '1') {
+      showToast(`WhatsApp Share received! Imported ${qp.get('imported') || 0} messages.`);
+      history.replaceState({}, '', '/');
+    }
+
+    // ─── BrokerOS: Daily Briefing ───────────────────────────────────────────────
+
+    async function loadBriefing() {
+      document.getElementById('briefingGreeting').textContent = 'Loading...';
+      try {
+        const res = await fetch('/api/briefing/today');
+        const b = await res.json();
+        renderBriefing(b);
+      } catch (e) {
+        document.getElementById('briefingGreeting').textContent = 'Error loading briefing. Server se connected hain?';
+      }
+    }
+
+    function renderBriefing(b) {
+      // Greeting + stats
+      document.getElementById('briefingGreeting').textContent = b.greetingHinglish;
+      document.getElementById('briefStatFollowUp').textContent = b.totalPendingFollowUps;
+      document.getElementById('briefStatHot').textContent = b.hotBuyers.length;
+      document.getElementById('briefStatSilence').textContent = b.silenceAlerts.length;
+
+      // Top pick
+      const topBox = document.getElementById('briefTopPickBox');
+      if (b.topPickToday) {
+        topBox.style.display = 'block';
+        document.getElementById('briefTopPickName').textContent = `${b.topPickToday.buyerName} (Score ${b.topPickToday.callPriorityScore}/100)`;
+        document.getElementById('briefTopPickReason').textContent = b.topPickToday.callReason;
+      } else {
+        topBox.style.display = 'none';
+      }
+
+      // Silence alerts
+      const silenceSection = document.getElementById('briefSilenceSection');
+      const silenceList = document.getElementById('briefSilenceList');
+      if (b.silenceAlerts.length > 0) {
+        silenceSection.style.display = 'block';
+        silenceList.innerHTML = b.silenceAlerts.map(item => renderBriefingCard(item, 'silence')).join('');
+      } else {
+        silenceSection.style.display = 'none';
+      }
+
+      // HOT buyers
+      const hotSection = document.getElementById('briefHotSection');
+      const hotList = document.getElementById('briefHotList');
+      if (b.hotBuyers.length > 0) {
+        hotSection.style.display = 'block';
+        hotList.innerHTML = b.hotBuyers.map(item => renderBriefingCard(item, 'hot')).join('');
+      } else {
+        hotSection.style.display = 'none';
+      }
+
+      // WARM buyers
+      const warmSection = document.getElementById('briefWarmSection');
+      const warmList = document.getElementById('briefWarmList');
+      if (b.warmBuyers.length > 0) {
+        warmSection.style.display = 'block';
+        warmList.innerHTML = b.warmBuyers.map(item => renderBriefingCard(item, 'warm')).join('');
+      } else {
+        warmSection.style.display = 'none';
+      }
+    }
+
+    function renderBriefingCard(item, type) {
+      const channelBadges = item.channels.map(c => `<span class="ch-badge">${c}</span>`).join('');
+      const silenceBadge = item.silenceAlert
+        ? `<span class="badge" style="background:rgba(245,158,11,0.2);color:#fcd34d;">⚠️ ${item.silenceDays}d chup</span>`
+        : `<span class="muted" style="font-size:11px;">${item.silenceDays}d ago</span>`;
+
+      const borderColor = type === 'silence' ? 'rgba(245,158,11,0.5)' : type === 'hot' ? 'rgba(239,68,68,0.3)' : 'rgba(56,189,248,0.25)';
+
+      // Smart WhatsApp button — phone hai toh direct, nahi toh number maango
+      const waNum = (item.phone || '').replace(/\D/g, '');
+      const waBtn = waNum
+        ? `<button class="blue" style="white-space:nowrap;" onclick="window.open('https://wa.me/${waNum}?text='+encodeURIComponent(${JSON.stringify(item.followUpDraft)}),'_blank')">📲 WhatsApp</button>`
+        : `<button class="blue" style="white-space:nowrap;" onclick="promptPhone('${item.threadId}',${JSON.stringify(item.buyerName)},${JSON.stringify(item.followUpDraft)})">📲 WhatsApp</button>`;
+
+      return `
+        <div class="signal-card" style="border-color:${borderColor}; margin-bottom:10px;">
+          <div class="row" style="margin-bottom:6px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:14px;">${escapeHtml(item.buyerName)}</strong>
+              <span class="badge b-${item.stage}">${item.stage}</span>
+              ${channelBadges}
+              ${silenceBadge}
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="muted" style="font-size:12px;">${escapeHtml(item.budgetLabel)}${item.bhk ? ` • ${item.bhk}BHK` : ''}</span>
+              <span style="font-size:11px;font-weight:700;color:var(--wa-green);">${item.callPriorityScore}/100</span>
+            </div>
+          </div>
+          <div class="muted" style="font-size:12px; margin-bottom:8px;">📌 ${escapeHtml(item.callReason)}</div>
+          <div class="quote-bubble" style="margin-top:0; margin-bottom:8px; font-size:12px;">
+            <div class="quote-meta">Unka last message</div>
+            "${escapeHtml(item.lastBuyerMessage.slice(0, 160))}${item.lastBuyerMessage.length > 160 ? '…' : ''}"
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <div class="draft-box" style="flex:1; font-size:12px; padding:8px 10px;">
+              💬 <strong>1-Tap Draft:</strong> ${escapeHtml(item.followUpDraft)}
+            </div>
+            <button class="primary" style="white-space:nowrap;" onclick="copyBriefingDraft(${JSON.stringify(item.followUpDraft)})">📋 Copy</button>
+            ${waBtn}
+            <button style="white-space:nowrap;background:rgba(167,139,250,0.14);border-color:#a78bfa;color:#ddd6fe;" onclick="openReminderModal('${item.threadId}', '${escapeHtml(item.buyerName)}')">⏰ Reminder</button>
+          </div>
+        </div>`;
+    }
+
+    function copyBriefingDraft(text) {
+      navigator.clipboard.writeText(text).then(() => showToast('Draft copied! Paste it in WhatsApp.'));
+    }
+
+    function openWADraft(text) {
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+    }
+
+    // ─── Ecosystem (BuilderPulse Integration) ───────────────────────────────────
+
+    const BP_URL = window.location.hostname === 'localhost' ? 'http://localhost:3003' : '';
+    const LP_URL = window.location.hostname === 'localhost' ? 'http://localhost:3001' : '';
+
+    async function loadEcosystem() {
+      // Check LeadPulse Central CRM status silently
+      try {
+        const lpRes = await fetch(`${LP_URL}/api/health`);
+        const lpDot = document.getElementById('ecoLPDot');
+        const lpLbl = document.getElementById('ecoLPLabel');
+        if (lpRes.ok) {
+          if (lpDot) { lpDot.style.background = '#10b981'; lpDot.style.boxShadow = '0 0 6px #10b981'; }
+          if (lpLbl) lpLbl.textContent = 'LeadPulse :3001 — Online';
+        } else {
+          if (lpDot) { lpDot.style.background = '#f59e0b'; lpDot.style.boxShadow = 'none'; }
+          if (lpLbl) lpLbl.textContent = 'LeadPulse :3001 — DB check';
+        }
+      } catch {
+        const lpDot = document.getElementById('ecoLPDot');
+        const lpLbl = document.getElementById('ecoLPLabel');
+        if (lpDot) { lpDot.style.background = '#f43f5e'; lpDot.style.boxShadow = 'none'; }
+        if (lpLbl) lpLbl.textContent = 'LeadPulse :3001 — Offline';
+      }
+
+      document.getElementById('ecoBPLabel').textContent = 'Connecting...';
+      try {
+        const ecoRes = await fetch(`${BP_URL}/api/ecosystem/status`);
+        if (!ecoRes.ok) throw new Error('BuilderPulse offline');
+        const eco = await ecoRes.json();
+
+        // Status dot & node highlight
+        document.getElementById('ecoBPDot').style.background = '#10b981';
+        document.getElementById('ecoBPDot').style.boxShadow = '0 0 6px #10b981';
+        document.getElementById('ecoBPLabel').textContent = `${eco.projectName ?? 'BuilderPulse'} — Online`;
+        const bpNode = document.getElementById('ecoNodeBP');
+        if (bpNode) bpNode.classList.add('active');
+
+        // Stats
+        document.getElementById('ecoStatLeads').textContent  = eco.totalLeads ?? 0;
+        document.getElementById('ecoStatBroker').textContent = eco.totalBrokerReferredLeads ?? 0;
+        document.getElementById('ecoStatBooked').textContent = eco.bookedBrokerLeads ?? 0;
+
+        // Top pick box
+        if (eco.builderName || eco.projectName) {
+          document.getElementById('ecoTopPickBox').style.display = 'block';
+          document.getElementById('ecoBuilderName').textContent = eco.builderName ?? '—';
+          document.getElementById('ecoProjectName').textContent = eco.projectName ?? '—';
+        }
+
+        // Load leads list
+        const stRes = await fetch(`${BP_URL}/api/state`);
+        const bpSt = await stRes.json();
+        const leads = (bpSt.leads ?? []).filter(l => l.source?.includes('DealBrain'));
+        renderEcoLeads(leads);
+
+      } catch(e) {
+        document.getElementById('ecoBPDot').style.background = '#ef4444';
+        document.getElementById('ecoBPLabel').textContent = 'BuilderPulse offline (port 3003)';
+        document.getElementById('ecoLeadList').innerHTML =
+          '<p class="muted" style="color:#fca5a5;">❌ BuilderPulse chal nahi raha. Terminal mein: <code>node BuilderPulse/src/server.ts</code></p>';
+      }
+
+      // Populate buyer dropdown
+      const threads = window._stateCache?.threads ?? [];
+      const sel = document.getElementById('ecoPushSel');
+      const hotWarm = threads.filter(t => t.stage === 'HOT' || t.stage === 'WARM');
+      if (hotWarm.length) {
+        sel.innerHTML = '<option value="">— Buyer chunein —</option>' +
+          hotWarm.map(t =>
+            `<option value="${t.threadId}">[${t.stage} ${t.callPriorityScore}] ${escapeHtml(t.buyerName)} — ${t.bhk ? t.bhk+'BHK' : ''} ${t.budgetMaxLakhs ? '₹'+t.budgetMaxLakhs+'L' : ''}</option>`
+          ).join('');
+      } else {
+        sel.innerHTML = '<option value="">— Pehle Memory tab mein demo data load karo —</option>';
+      }
+    }
+
+    function renderEcoLeads(leads) {
+      const el = document.getElementById('ecoLeadList');
+      if (!leads.length) {
+        el.innerHTML = '<p class="muted">Abhi koi broker-referred lead nahi. Upar se koi buyer push karo.</p>';
+        return;
+      }
+      const stageColor = { NEW:'var(--wa-green)', QUALIFYING:'var(--blue)', HOT_VISIT:'#fca5a5', BOOKED:'#86efac', LOST:'var(--muted)' };
+      el.innerHTML = leads.map(l => `
+        <div class="signal-card" style="margin-bottom:10px; border-color:${l.stage==='BOOKED'?'rgba(134,239,172,0.3)':l.stage==='HOT_VISIT'?'rgba(239,68,68,0.3)':'var(--border)'}">
+          <div class="row" style="margin-bottom:6px; flex-wrap:wrap; gap:8px;">
+            <div>
+              <strong>${escapeHtml(l.leadName)}</strong>
+              <span class="muted"> — ₹${l.budgetLakhs}L${l.bhk ? ' • '+l.bhk+'BHK' : ''}</span>
+            </div>
+            <span style="font-size:11px;font-weight:700;color:${stageColor[l.stage]??'var(--muted)'};">${l.stage}</span>
+          </div>
+          <div class="muted" style="font-size:12px; margin-bottom:8px;">
+            Exec: ${escapeHtml(l.assignedExec ?? '—')} • ${escapeHtml(l.source)}
+          </div>
+          ${l.stage !== 'BOOKED' && l.stage !== 'LOST' ? `
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-bottom:8px;">
+            <input type="number" id="ep_price_${l.leadId}" placeholder="Sale Price ₹L" style="background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 10px;font-size:12px;" value="${l.budgetLakhs}" />
+            <input type="number" id="ep_agreed_${l.leadId}" placeholder="Your Comm %" step="0.1" style="background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 10px;font-size:12px;" value="2" />
+            <input type="number" id="ep_builder_${l.leadId}" placeholder="Builder %" step="0.1" style="background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 10px;font-size:12px;" value="1.5" />
+          </div>
+          <button style="width:100%;background:rgba(134,239,172,0.14);border-color:#86efac;color:#86efac;padding:10px;font-size:13px;" onclick="ecoConfirmBooking('${l.leadId}')">✅ Confirm Booking + Log Commission</button>` : `
+          <div style="padding:8px 10px;background:rgba(134,239,172,0.09);border:1px solid rgba(134,239,172,0.3);border-radius:8px;font-size:12px;color:#86efac;">✅ Booked — Commission DealBrain mein logged</div>`}
+        </div>`).join('');
+    }
+
+    async function ecoPushBuyer() {
+      const threadId = document.getElementById('ecoPushSel').value;
+      if (!threadId) { showToast('Pehle buyer select karo.'); return; }
+      const propTitle = document.getElementById('ecoPropTitle').value.trim();
+      const execName  = document.getElementById('ecoExecName').value.trim();
+      const el = document.getElementById('ecoPushResult');
+      el.innerHTML = '<span class="muted">Pushing...</span>';
+
+      const res = await fetch(`/api/threads/${threadId}/push-to-builder`, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ builderPulseUrl: BP_URL, propertyTitle: propTitle, execName }),
+      });
+      const data = await res.json();
+      el.innerHTML = `<div style="margin-top:4px;padding:10px;border-radius:8px;background:${res.ok?'rgba(0,168,132,0.1)':'rgba(239,68,68,0.1)'};border:1px solid ${res.ok?'var(--wa-green)':'var(--red)'};font-size:13px;">${escapeHtml(data.message)}</div>`;
+      if (res.ok) { showToast('✅ Buyer pushed! BuilderPulse mein lead ban gaya.'); await loadEcosystem(); }
+    }
+
+    async function ecoConfirmBooking(leadId) {
+      const price   = parseFloat(document.getElementById(`ep_price_${leadId}`)?.value);
+      const agreed  = parseFloat(document.getElementById(`ep_agreed_${leadId}`)?.value);
+      const builder = parseFloat(document.getElementById(`ep_builder_${leadId}`)?.value) || agreed;
+      if (!price || !agreed) { showToast('Sale price aur commission % daalo.'); return; }
+
+      const res = await fetch(`${BP_URL}/api/leads/${leadId}/confirm-booking`, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ dealBrainUrl: window.location.origin, salePriceLakhs: price, agreedCommissionPct: agreed, builderOfferedCommissionPct: builder }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(`✅ ${data.message}`);
+        await loadEcosystem();
+        await loadDeals();
+      } else {
+        showToast(`❌ ${data.message}`);
+      }
+    }
+
+    // ─── Commission Tracker ──────────────────────────────────────────────────────
+
+    async function loadDeals() {
+      const res = await fetch('/api/deals');
+      if (!res.ok) return;
+      const summary = await res.json();
+      renderDealsSummary(summary);
+      renderDealsList(summary.deals);
+      populateDealThreadDropdown();
+    }
+
+    function formatInr(inr) {
+      if (inr >= 1_00_000) return `₹${(inr / 1_00_000).toFixed(2)}L`;
+      return `₹${inr.toLocaleString('en-IN')}`;
+    }
+
+    function renderDealsSummary(s) {
+      document.getElementById('dstatTotal').textContent    = s.totalDeals;
+      document.getElementById('dstatClosed').textContent   = s.closedDeals;
+      document.getElementById('dstatExpected').textContent = formatInr(s.totalExpectedInr);
+      document.getElementById('dstatBuilder').textContent  = formatInr(s.totalBuilderInr);
+      const discBox = document.getElementById('dstatDiscBox');
+      if (s.totalDiscrepancyInr !== 0) {
+        discBox.style.display = 'block';
+        const discEl = document.getElementById('dstatDisc');
+        discEl.textContent = (s.totalDiscrepancyInr >= 0 ? '+' : '') + formatInr(s.totalDiscrepancyInr);
+        discEl.style.color = s.totalDiscrepancyInr >= 0 ? '#86efac' : '#fca5a5';
+      } else {
+        discBox.style.display = 'none';
+      }
+    }
+
+    const STATUS_LABEL = { NEGOTIATING:'🔄 Negotiating', TOKEN_PAID:'🤝 Token Paid', REGISTERED:'✅ Registered', FALLEN_THROUGH:'❌ Fallen Through' };
+    const STATUS_COLOR = { NEGOTIATING:'var(--muted)', TOKEN_PAID:'#fcd34d', REGISTERED:'#86efac', FALLEN_THROUGH:'#fca5a5' };
+
+    function renderDealsList(deals) {
+      const el = document.getElementById('dealsListArea');
+      if (!deals.length) { el.innerHTML = '<p class="muted">Koi deal abhi tak log nahi ki.</p>'; return; }
+      el.innerHTML = deals.map(d => {
+        const flagHtml = d.discrepancyFlag
+          ? `<div class="blocker-alert" style="margin-top:8px;">⚠️ <strong>Discrepancy:</strong> Aapka agreed commission builder ke offer se ${formatInr(Math.abs(d.discrepancyInr))} ${d.discrepancyInr > 0 ? 'zyada' : 'kam'} hai. Builder se confirm karein!</div>`
+          : '';
+        return `
+          <div class="signal-card" style="border-color:${d.discrepancyFlag ? 'rgba(239,68,68,0.4)' : 'var(--border)'}; margin-bottom:10px;">
+            <div class="row" style="margin-bottom:6px; flex-wrap:wrap; gap:8px;">
+              <div>
+                <strong style="font-size:14px;">${escapeHtml(d.buyerName)}</strong>
+                <span class="muted"> — ${escapeHtml(d.propertyTitle)}</span>
+                ${d.bhk ? `<span class="muted"> • ${d.bhk}BHK</span>` : ''}
+                ${d.locality ? `<span class="muted"> • ${escapeHtml(d.locality)}</span>` : ''}
+              </div>
+              <span style="font-weight:700; color:${STATUS_COLOR[d.status]};">${STATUS_LABEL[d.status]}</span>
+            </div>
+            <div class="row" style="flex-wrap:wrap; gap:16px; margin-bottom:6px;">
+              <div><span class="muted" style="font-size:11px;">Sale Price</span><br/><strong>₹${d.salePriceLakhs}L</strong></div>
+              <div><span class="muted" style="font-size:11px;">Your Commission (${d.agreedCommissionPct}%)</span><br/><strong style="color:#fcd34d;">${formatInr(d.expectedCommissionInr)}</strong></div>
+              <div><span class="muted" style="font-size:11px;">Builder Offered (${d.builderOfferedCommissionPct}%)</span><br/><strong style="color:var(--blue);">${formatInr(d.builderCommissionInr)}</strong></div>
+              ${d.discrepancyInr !== 0 ? `<div><span class="muted" style="font-size:11px;">Difference</span><br/><strong style="color:${d.discrepancyInr>=0?'#86efac':'#fca5a5'}">${d.discrepancyInr>=0?'+':''}${formatInr(d.discrepancyInr)}</strong></div>` : ''}
+            </div>
+            ${d.notes ? `<div class="muted" style="font-size:12px; margin-bottom:6px;">📝 ${escapeHtml(d.notes)}</div>` : ''}
+            ${flagHtml}
+            <div class="row" style="margin-top:8px; flex-wrap:wrap; gap:6px;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                ${['NEGOTIATING','TOKEN_PAID','REGISTERED','FALLEN_THROUGH'].filter(s => s !== d.status).map(s =>
+                  `<button style="font-size:11px; padding:4px 8px;" onclick="changeDealStatus('${d.id}','${s}')">${STATUS_LABEL[s]}</button>`
+                ).join('')}
+              </div>
+              <button style="border-color:var(--red);color:#fca5a5;font-size:11px;padding:4px 8px;" onclick="deleteDeal('${d.id}')">Remove</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function populateDealThreadDropdown() {
+      const sel = document.getElementById('dfThread');
+      const threads = window._stateCache?.threads || [];
+      sel.innerHTML = '<option value="">— No thread —</option>' +
+        threads.map(t => `<option value="${t.threadId}">${escapeHtml(t.buyerName)}</option>`).join('');
+    }
+
+    function openDealForm() {
+      document.getElementById('dealFormCard').style.display = 'block';
+      document.getElementById('dfCalcPreview').style.display = 'none';
+      populateDealThreadDropdown();
+      // Live calculator wiring
+      ['dfSalePrice','dfAgreedPct','dfBuilderPct'].forEach(id => {
+        document.getElementById(id).oninput = updateDealCalc;
+      });
+    }
+
+    function closeDealForm() {
+      document.getElementById('dealFormCard').style.display = 'none';
+    }
+
+    function updateDealCalc() {
+      const price = parseFloat(document.getElementById('dfSalePrice').value) || 0;
+      const agreed = parseFloat(document.getElementById('dfAgreedPct').value) || 0;
+      const builder = parseFloat(document.getElementById('dfBuilderPct').value) || 0;
+      if (!price || !agreed) { document.getElementById('dfCalcPreview').style.display = 'none'; return; }
+      const yourInr     = Math.round(price * agreed * 1e5 / 100);
+      const builderInr  = Math.round(price * builder * 1e5 / 100);
+      const discInr     = yourInr - builderInr;
+      document.getElementById('dfCalcPreview').style.display = 'block';
+      document.getElementById('dfCalcYours').textContent   = formatInr(yourInr);
+      document.getElementById('dfCalcBuilder').textContent = formatInr(builderInr);
+      const discEl = document.getElementById('dfCalcDisc');
+      discEl.textContent = (discInr >= 0 ? '+' : '') + formatInr(discInr);
+      discEl.style.color = discInr >= 0 ? '#86efac' : '#fca5a5';
+    }
+
+    async function saveDeal() {
+      const body = {
+        buyerName:                document.getElementById('dfBuyerName').value.trim(),
+        threadId:                 document.getElementById('dfThread').value || undefined,
+        propertyTitle:            document.getElementById('dfPropTitle').value.trim(),
+        locality:                 document.getElementById('dfLocality').value.trim(),
+        bhk:                      parseInt(document.getElementById('dfBhk').value) || undefined,
+        salePriceLakhs:           parseFloat(document.getElementById('dfSalePrice').value),
+        agreedCommissionPct:      parseFloat(document.getElementById('dfAgreedPct').value),
+        builderOfferedCommissionPct: parseFloat(document.getElementById('dfBuilderPct').value) || undefined,
+        status:                   document.getElementById('dfStatus').value,
+        notes:                    document.getElementById('dfNotes').value.trim(),
+      };
+      if (!body.buyerName || !body.propertyTitle || !body.salePriceLakhs || !body.agreedCommissionPct) {
+        showToast('Buyer name, property, price aur commission % zaroori hain.'); return;
+      }
+      const res = await fetch('/api/deals', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+      if (!res.ok) { showToast('Deal save nahi hui.'); return; }
+      const data = await res.json();
+      closeDealForm();
+      showToast(`💰 Deal logged! Commission: ${formatInr(data.deal.expectedCommissionInr)}${data.deal.discrepancyFlag ? ' ⚠️ Discrepancy!' : ''}`);
+      await loadDeals();
+    }
+
+    async function changeDealStatus(dealId, status) {
+      await fetch(`/api/deals/${dealId}/status`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ status }) });
+      await loadDeals();
+    }
+
+    async function deleteDeal(dealId) {
+      if (!confirm('Is deal ko remove karein?')) return;
+      await fetch(`/api/deals/${dealId}`, { method:'DELETE' });
+      showToast('Deal removed.');
+      await loadDeals();
+    }
+
+    // ─── Phone Modal ─────────────────────────────────────────────────────────────
+
+    let _pmThreadId = null;
+    let _pmDraft = '';
+
+    function promptPhone(threadId, buyerName, draft) {
+      _pmThreadId = threadId;
+      _pmDraft = draft;
+      document.getElementById('pmBuyerName').textContent = buyerName;
+      document.getElementById('pmPhone').value = '';
+      document.getElementById('pmDraftPreview').textContent = draft.slice(0, 120) + (draft.length > 120 ? '…' : '');
+      document.getElementById('phoneModal').style.display = 'flex';
+      setTimeout(() => document.getElementById('pmPhone').focus(), 100);
+    }
+
+    function closePhoneModal() {
+      document.getElementById('phoneModal').style.display = 'none';
+    }
+
+    async function savePhoneAndOpen() {
+      const raw = document.getElementById('pmPhone').value.trim().replace(/\D/g, '');
+      if (!raw || raw.length < 10) { showToast('Valid number daalo (min 10 digits).'); return; }
+      if (!_pmThreadId) return;
+
+      // Save to backend
+      await fetch(`/api/threads/${_pmThreadId}/phone`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: raw }),
+      });
+
+      closePhoneModal();
+      showToast(`📱 Number save ho gaya! WhatsApp khul raha hai...`);
+      await refreshState();
+
+      // Open WhatsApp immediately
+      const url = `https://wa.me/${raw}?text=${encodeURIComponent(_pmDraft)}`;
+      window.open(url, '_blank');
+    }
+
+    // ─── Reminder Modal ──────────────────────────────────────────────────────────
+
+    let _rmThreadId = null;
+    let _rmType = 'CALL';
+
+    function openReminderModal(threadId, buyerName) {
+      _rmThreadId = threadId;
+      _rmType = 'CALL';
+      document.getElementById('rmBuyerName').textContent = buyerName;
+      document.getElementById('rmDueDate').value = '';
+      document.getElementById('rmNote').value = '';
+      ['CALL','VISIT','MANUAL'].forEach(t => {
+        document.getElementById('rmType' + t.charAt(0) + t.slice(1).toLowerCase()).classList.toggle('active', t === 'CALL');
+      });
+      document.getElementById('reminderModal').style.display = 'flex';
+    }
+
+    function closeReminderModal() {
+      document.getElementById('reminderModal').style.display = 'none';
+    }
+
+    function selectRmType(type) {
+      _rmType = type;
+      ['CALL','VISIT','MANUAL'].forEach(t => {
+        const btn = document.getElementById('rmType' + t.charAt(0) + t.slice(1).toLowerCase());
+        if (btn) btn.classList.toggle('active', t === type);
+      });
+    }
+
+    async function saveAutoReminder() {
+      if (!_rmThreadId) return;
+      const body = {
+        threadId: _rmThreadId,
+        triggerType: _rmType,
+        dueDateLabel: document.getElementById('rmDueDate').value.trim() || undefined,
+        customNote: document.getElementById('rmNote').value.trim() || undefined,
+      };
+      const res = await fetch('/api/reminders/auto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) { showToast('Reminder save nahi hua. Try again.'); return; }
+      const data = await res.json();
+      closeReminderModal();
+      showToast(`⏰ Reminder set! ${data.reminder.dueDateLabel} — ${data.reminder.buyerName}`);
+      await refreshState();
+      // briefing bhi refresh karo agar us mode mein hain
+      if (document.getElementById('mode-briefing').style.display !== 'none') loadBriefing();
+    }
+
+    // ─── PWA Splash + URL Mode + Install Prompt ─────────────────────────────────
+
+    // Splash dismiss
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        const s = document.getElementById('pwa-splash');
+        if (s) { s.classList.add('hidden'); setTimeout(() => s.remove(), 400); }
+      }, 800);
+    });
+
+    // URL param mode on load
+    (function applyUrlMode() {
+      const p = new URLSearchParams(window.location.search);
+      const m = p.get('mode');
+      if (m && ['briefing','memory','ecosystem','deals','video','staging','roleplay','inventory'].includes(m)) {
+        switchAppMode(m);
+      }
+    })();
+
+    // PWA Install Prompt
+    let _deferredInstall = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      _deferredInstall = e;
+      // Show install button in settings
+      const btn = document.getElementById('installBtn');
+      if (btn) btn.style.display = 'inline-block';
+    });
+
+    async function installPWA() {
+      if (!_deferredInstall) { showToast('App already installed ya browser support nahi karta.'); return; }
+      _deferredInstall.prompt();
+      const { outcome } = await _deferredInstall.userChoice;
+      if (outcome === 'accepted') showToast('✅ BrokerOS install ho gaya! Home screen pe dikhega.');
+      _deferredInstall = null;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+
+    refreshState();
+  </script>
+
+  <!-- 📱 PHONE NUMBER MODAL -->
+  <div id="phoneModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:100; align-items:center; justify-content:center;">
+    <div style="background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:22px; max-width:380px; width:92%; display:grid; gap:12px;">
+      <div class="row">
+        <h2 style="margin:0; font-size:16px;">📱 WhatsApp Number Daalo</h2>
+        <button onclick="closePhoneModal()" style="padding:4px 10px;">✕</button>
+      </div>
+      <div>
+        <div class="muted" style="font-size:12px; margin-bottom:4px;">Buyer</div>
+        <div id="pmBuyerName" style="font-weight:700; font-size:15px;"></div>
+      </div>
+      <div>
+        <div class="muted" style="font-size:12px; margin-bottom:6px;">WhatsApp Number (with country code)</div>
+        <input id="pmPhone" type="tel" placeholder="e.g. 919876543210" />
+        <div class="muted" style="font-size:11px; margin-top:4px;">91 = India code, phir 10-digit mobile number</div>
+      </div>
+      <div id="pmDraftPreview" class="draft-box" style="font-size:12px;"></div>
+      <div class="row">
+        <button onclick="closePhoneModal()">Cancel</button>
+        <button class="primary" onclick="savePhoneAndOpen()">💾 Save &amp; WhatsApp Kholo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ⏰ AUTO REMINDER MODAL -->
+  <div id="reminderModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:100; align-items:center; justify-content:center;">
+    <div style="background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:22px; max-width:420px; width:92%; display:grid; gap:12px;">
+      <div class="row">
+        <h2 style="margin:0; font-size:16px;">⏰ Reminder Set Karein</h2>
+        <button onclick="closeReminderModal()" style="padding:4px 10px;">✕</button>
+      </div>
+      <div>
+        <div class="muted" style="font-size:12px; margin-bottom:4px;">Buyer</div>
+        <div id="rmBuyerName" style="font-weight:700; font-size:15px;"></div>
+      </div>
+      <div>
+        <div class="muted" style="font-size:12px; margin-bottom:6px;">Trigger Type</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="rmTypeCall"   class="tab-btn active" onclick="selectRmType('CALL')">📞 Call Ke Baad</button>
+          <button id="rmTypeVisit"  class="tab-btn"        onclick="selectRmType('VISIT')">🏠 Visit Ke Baad</button>
+          <button id="rmTypeManual" class="tab-btn"        onclick="selectRmType('MANUAL')">✍️ Manual</button>
+        </div>
+      </div>
+      <div>
+        <div class="muted" style="font-size:12px; margin-bottom:6px;">Follow-up Kab? (optional)</div>
+        <input id="rmDueDate" type="text" placeholder="e.g. Kal, Is Weekend, Parso" />
+      </div>
+      <div>
+        <div class="muted" style="font-size:12px; margin-bottom:6px;">Note (optional)</div>
+        <textarea id="rmNote" rows="2" placeholder="e.g. DPS school distance confirm karna hai"></textarea>
+      </div>
+      <div class="row">
+        <button onclick="closeReminderModal()">Cancel</button>
+        <button class="primary" onclick="saveAutoReminder()">⏰ Save Reminder</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

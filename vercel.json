@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/share-target", "destination": "/api/index" },
+    { "source": "/pro", "destination": "/pro.html" }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/morning-brief",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}

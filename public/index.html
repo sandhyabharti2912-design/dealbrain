@@ -1,0 +1,2380 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="google" content="notranslate" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#008069" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>DealBrain — Broker ki WhatsApp Yaaddasht</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e5e9ef;
+      --border-strong: #cfd6e0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --muted: #64748b;
+      --brand: #008069;
+      --brand-hover: #006c58;
+      --brand-soft: #e6f4f0;
+      --brand-border: #a7d7ca;
+      --wa-in: #f1f5f9;
+      --wa-out: #e7f8ef;
+      --hot: #dc2626;
+      --hot-soft: #fef2f2;
+      --hot-border: #fecaca;
+      --warm: #b45309;
+      --warm-soft: #fffbeb;
+      --warm-border: #fde68a;
+      --cold: #0369a1;
+      --cold-soft: #f0f9ff;
+      --cold-border: #bae6fd;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 18px 48px rgba(15, 23, 42, 0.16);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* ── Header ────────────────────────────────────────────────────────── */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #00a884, #006c58);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(0, 128, 105, 0.24);
+    }
+
+    .brand-title {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 16.5px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    /* 3-Tab Segmented Switcher (Desktop) */
+    .nav-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 12px;
+    }
+
+    .nav-pill {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .nav-pill:hover { color: var(--text); }
+
+    .nav-pill.active {
+      background: #fff;
+      color: var(--brand);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .nav-count {
+      font-size: 10.5px;
+      font-weight: 700;
+      background: var(--hot-soft);
+      color: var(--hot);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── Main Container ────────────────────────────────────────────────── */
+    .main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    .view {
+      display: none;
+      gap: 18px;
+      animation: viewIn 0.2s ease;
+    }
+    .view.active { display: grid; }
+
+    @keyframes viewIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Cards ─────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-tight { padding: 16px 18px; }
+
+    .hero-card {
+      background:
+        radial-gradient(480px 180px at 100% 0%, rgba(0, 168, 132, 0.08), transparent 65%),
+        #ffffff;
+      border: 1px solid var(--brand-border);
+      border-radius: 20px;
+      padding: 26px 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .hero-title {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.25;
+    }
+
+    .hero-sub {
+      font-size: 14.5px;
+      color: var(--muted);
+      margin-top: 6px;
+      margin-bottom: 18px;
+    }
+
+    .section-title {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .muted { color: var(--muted); font-size: 13px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+    /* ── Buttons ───────────────────────────────────────────────────────── */
+    .btn {
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--text-2);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .btn:hover { background: var(--surface-2); border-color: #b7c2d0; }
+
+    .btn-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+      font-weight: 700;
+    }
+    .btn-primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+
+    .btn-soft {
+      background: var(--brand-soft);
+      border-color: var(--brand-border);
+      color: var(--brand);
+    }
+    .btn-soft:hover { background: #d5ede6; }
+
+    .btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 10px;
+    }
+    .btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+
+    .btn-sm { padding: 7px 12px; font-size: 12.5px; border-radius: 9px; }
+
+    .mic-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 18px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: all 0.14s ease;
+    }
+    .mic-btn:hover { border-color: var(--brand); background: var(--brand-soft); }
+    .mic-btn.listening {
+      background: var(--hot-soft);
+      border-color: var(--hot);
+      animation: micPulse 1s ease-in-out infinite;
+    }
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.25); }
+      50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+    }
+
+    /* ── Spotlight Search ──────────────────────────────────────────────── */
+    .search-shell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 6px 6px 6px 14px;
+      box-shadow: var(--shadow-xs);
+      transition: all 0.15s ease;
+    }
+
+    .search-shell:focus-within {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 4px rgba(0, 128, 105, 0.12);
+    }
+
+    .search-shell input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-family: inherit;
+      font-size: 15.5px;
+      color: var(--text);
+      background: transparent;
+      min-width: 0;
+      padding: 6px 0;
+    }
+
+    .search-shell input::placeholder { color: #94a3b8; }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      font-family: inherit;
+    }
+
+    .chip:hover {
+      background: var(--brand-soft);
+      border-color: var(--brand-border);
+      color: var(--brand);
+    }
+
+    /* ── Answer Card ───────────────────────────────────────────────────── */
+    .answer-card {
+      background: #fff;
+      border: 1px solid var(--brand-border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+      animation: viewIn 0.2s ease;
+    }
+
+    .answer-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--brand);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .answer-body {
+      font-size: 15.5px;
+      line-height: 1.62;
+      color: var(--text);
+      white-space: pre-line;
+    }
+
+    .sources-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 16px 0 8px;
+    }
+
+    .quote-item {
+      background: var(--wa-out);
+      border-left: 3px solid var(--brand);
+      border-radius: 10px;
+      padding: 11px 13px;
+      margin-bottom: 8px;
+    }
+
+    .quote-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+
+    .quote-meta {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--brand-hover);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .quote-text {
+      font-size: 13.5px;
+      color: #064e3b;
+      line-height: 1.48;
+    }
+
+    .ch-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid rgba(0, 128, 105, 0.2);
+      color: var(--brand-hover);
+    }
+
+    /* ── Agentic 1-Tap Actions Slim Bar ────────────────────────────────── */
+    .agent-card {
+      background:
+        linear-gradient(90deg, rgba(0, 128, 105, 0.06) 0%, rgba(99, 102, 241, 0.05) 100%),
+        #ffffff;
+      border: 1px solid var(--brand-border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: var(--shadow-xs);
+      display: grid;
+      gap: 10px;
+    }
+
+    .agent-slim-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      cursor: pointer;
+    }
+
+    .agent-slim-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .agent-bolt {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .agent-title {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      line-height: 1.25;
+    }
+
+    .agent-preview {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .agent-list {
+      display: grid;
+      gap: 9px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .agent-item {
+      border: 1px solid var(--border);
+      background: #fafcff;
+      border-radius: 13px;
+      padding: 13px 14px;
+      display: grid;
+      gap: 7px;
+      transition: border-color 0.14s ease;
+    }
+    .agent-item:hover { border-color: var(--brand-border); }
+
+    .agent-item-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .agent-type {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .at-CLOSING_PUSH { background: var(--hot-soft); color: var(--hot); border: 1px solid var(--hot-border); }
+    .at-SILENCE_RESCUE { background: var(--warm-soft); color: var(--warm); border: 1px solid var(--warm-border); }
+    .at-OBJECTION_MATCH { background: var(--brand-soft); color: var(--brand-hover); border: 1px solid var(--brand-border); }
+    .at-AUTO_REMINDER { background: var(--cold-soft); color: var(--cold); border: 1px solid var(--cold-border); }
+
+    .agent-headline { font-size: 14px; font-weight: 700; color: var(--text); }
+    .agent-reason { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+    .agent-draft {
+      font-size: 12.5px;
+      color: #064e3b;
+      background: var(--wa-out);
+      border-radius: 9px;
+      padding: 8px 11px;
+      line-height: 1.45;
+    }
+    /* ── Profile View ──────────────────────────────────────────────────── */
+    .agent-schedule-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 680px) {
+      .agent-schedule-grid { grid-template-columns: 1fr; }
+    }
+
+    .profile-hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .profile-avatar {
+      width: 60px;
+      height: 60px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #00a884, #006c58);
+      color: #fff;
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px rgba(0, 128, 105, 0.24);
+    }
+
+    .profile-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .pstat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .pstat-val {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .pstat-lbl { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    .btn-danger {
+      color: var(--hot);
+      border-color: var(--hot-border);
+      background: var(--hot-soft);
+    }
+    .btn-danger:hover { background: #fee2e2; border-color: var(--hot); }
+
+    .agent-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 2px; }
+
+    /* ── Data Strip ────────────────────────────────────────────────────── */
+    .data-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 14px 18px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .data-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--brand);
+      box-shadow: 0 0 0 3px rgba(0, 168, 132, 0.16);
+      flex-shrink: 0;
+    }
+
+    /* ── Call List Filters & Cards ─────────────────────────────────────── */
+    .filter-row {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .filter-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .filter-pill.active {
+      background: var(--text);
+      border-color: var(--text);
+      color: #fff;
+    }
+
+    .buyer-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .buyer-card {
+      position: relative;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px 18px 22px;
+      box-shadow: var(--shadow-xs);
+      display: grid;
+      gap: 11px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .buyer-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--border-strong);
+    }
+
+    .buyer-card:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .buyer-card.stage-HOT::before { background: var(--hot); }
+    .buyer-card.stage-WARM::before { background: var(--warm); }
+    .buyer-card.stage-COLD::before { background: var(--cold); }
+
+    .lang-toggle {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .lang-toggle:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+
+    .buyer-name {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+
+    .buyer-meta {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .stage-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .sp-HOT { background: var(--hot-soft); color: var(--hot); border: 1px solid var(--hot-border); }
+    .sp-WARM { background: var(--warm-soft); color: var(--warm); border: 1px solid var(--warm-border); }
+    .sp-COLD { background: var(--cold-soft); color: var(--cold); border: 1px solid var(--cold-border); }
+
+    .buyer-reason {
+      font-size: 13px;
+      color: var(--text-2);
+    }
+
+    .buyer-quote {
+      background: var(--wa-out);
+      border-radius: 11px;
+      padding: 10px 13px;
+      font-size: 13.5px;
+      color: #064e3b;
+      line-height: 1.48;
+    }
+
+    .buyer-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 2px;
+    }
+
+    /* ── Visit Note ────────────────────────────────────────────────────── */
+    textarea.big-note {
+      width: 100%;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-family: inherit;
+      font-size: 15.5px;
+      line-height: 1.55;
+      color: var(--text);
+      outline: none;
+      resize: vertical;
+      min-height: 108px;
+      transition: all 0.15s ease;
+    }
+    textarea.big-note:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 4px rgba(0, 128, 105, 0.12);
+    }
+
+    .confirm-box {
+      margin-top: 16px;
+      background: var(--brand-soft);
+      border: 1.5px solid var(--brand-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: grid;
+      gap: 10px;
+      animation: viewIn 0.2s ease;
+    }
+
+    .confirm-line {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #064e3b;
+      line-height: 1.5;
+    }
+
+    .draft-preview {
+      background: #fff;
+      border: 1px solid var(--brand-border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+
+    .prop-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .prop-tag {
+      background: #fff;
+      border: 1px solid var(--brand-border);
+      color: var(--brand-hover);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .rem-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 0;
+      border-top: 1px solid var(--border);
+    }
+    .rem-item:first-child { border-top: none; padding-top: 4px; }
+    .rem-item.done { opacity: 0.55; }
+    .rem-buyer { font-size: 14.5px; font-weight: 700; }
+    .rem-due { font-size: 12px; font-weight: 600; color: var(--brand); }
+    .rem-note { font-size: 13.5px; color: var(--text-2); margin-top: 2px; }
+
+    /* ── Modals ────────────────────────────────────────────────────────── */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-card {
+      background: #fff;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: var(--shadow-lg);
+      display: grid;
+      gap: 14px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-head h3 {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-2);
+      margin-bottom: 5px;
+    }
+
+    .field input, .field textarea {
+      width: 100%;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+    }
+    .field input:focus, .field textarea:focus { border-color: var(--brand); }
+
+    .upload-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 11px;
+    }
+
+    .u-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .u-tab.active { background: #fff; color: var(--brand); box-shadow: var(--shadow-xs); }
+
+    .file-drop {
+      display: block;
+      border: 2px dashed var(--border-strong);
+      border-radius: 12px;
+      padding: 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .file-drop:hover { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-hover); }
+
+    /* Timeline Bubbles */
+    .tl-msg {
+      padding: 10px 13px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      line-height: 1.48;
+      margin-bottom: 8px;
+    }
+    .tl-buyer { background: var(--wa-in); border-left: 3px solid var(--border-strong); }
+    .tl-broker { background: var(--wa-out); border-left: 3px solid var(--brand); }
+    .tl-meta { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; display: flex; justify-content: space-between; gap: 8px; }
+
+    /* ── Toast ─────────────────────────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      display: none;
+      z-index: 90;
+      max-width: 92vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ── Mobile Bottom Navigation ──────────────────────────────────────── */
+    .mob-nav {
+      display: none;
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 6px 10px calc(env(safe-area-inset-bottom, 6px) + 4px);
+    }
+
+    .mob-nav-inner {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .mob-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 7px 4px;
+      border-radius: 10px;
+      min-height: 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mob-tab .ico { font-size: 19px; line-height: 1; }
+    .mob-tab.active { background: var(--brand-soft); color: var(--brand); }
+
+    @media (max-width: 680px) {
+      .nav-pills { display: none; }
+      .brand-sub { display: none; }
+      .header-inner { padding: 11px 14px; }
+      .main { padding: 16px 14px 96px; }
+      .hero-card { padding: 20px 16px; }
+      .hero-title { font-size: 20px; }
+      .search-shell {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        padding: 10px;
+      }
+      .search-shell input {
+        grid-column: 1 / -1;
+        font-size: 16px;
+        border-bottom: 1px solid var(--surface-2);
+        padding: 8px 4px;
+      }
+      .search-shell .btn-primary { grid-column: 1; min-height: 44px; }
+      .search-shell .mic-btn { grid-column: 2; width: 46px; height: 44px; }
+      .card { padding: 16px; }
+      .buyer-card { padding: 15px; }
+      .buyer-actions .btn { flex: 1; min-height: 44px; }
+      textarea.big-note, .field input, .field textarea { font-size: 16px; }
+      .modal-bg { align-items: flex-end; padding: 0; }
+      .modal-card {
+        max-width: 100%;
+        border-radius: 22px 22px 0 0;
+        padding: 20px 18px calc(env(safe-area-inset-bottom, 16px) + 18px);
+      }
+      .mob-nav { display: block; }
+      .toast { bottom: 84px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Clean Sticky Header -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark">🧠</div>
+        <div>
+          <div class="brand-title">DealBrain</div>
+          <div class="brand-sub">Broker ki WhatsApp Yaaddasht</div>
+        </div>
+      </div>
+
+      <!-- Desktop 4-Tab Switcher -->
+      <nav class="nav-pills" aria-label="Main views">
+        <button class="nav-pill active" id="tab-ask" onclick="switchView('ask')">🔍 Yaad Karo</button>
+        <button class="nav-pill" id="tab-calls" onclick="switchView('calls')">
+          📞 Call List <span class="nav-count" id="hotBadge" style="display:none;">0</span>
+        </button>
+        <button class="nav-pill" id="tab-visit" onclick="switchView('visit')">🎙️ Visit Note</button>
+        <button class="nav-pill" id="tab-profile" onclick="switchView('profile')">👤 Profile</button>
+      </nav>
+
+      <div style="display:flex; align-items:center; gap:7px; flex-shrink:0;">
+        <button class="lang-toggle" id="langBtn" onclick="toggleLang()" title="Switch language">EN</button>
+        <button class="btn btn-soft btn-sm" id="addDataBtn" onclick="openUploadModal()">＋ Add Data</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         VIEW 1: YAAD KARO (Hinglish Memory Search)
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="view active" id="view-ask">
+      <div class="hero-card">
+        <h1 class="hero-title" id="askHeroTitle">Purani baat turant yaad karo</h1>
+        <p class="hero-sub" id="askHeroSub">Apne WhatsApp chats, call recordings aur emails se seedha Hinglish mein poochho.</p>
+
+        <div class="search-shell">
+          <input
+            id="askInput"
+            type="text"
+            placeholder="Jaise: Sharma ji ne last time kya bola tha?"
+            onkeydown="if(event.key==='Enter') runAsk()"
+          />
+          <button class="mic-btn" id="micAskBtn" onclick="startMic('askInput', 'micAskBtn', true)" title="Bolkar poochho">🎤</button>
+          <button class="btn btn-primary" id="askSubmitBtn" onclick="runAsk()">Khojo</button>
+        </div>
+
+        <div class="chips">
+          <button class="chip" onclick="quickAsk('Sharma ji ne last time kya bola tha?')">"Sharma ji ne last time kya bola tha?"</button>
+          <button class="chip" onclick="quickAsk('Pichhle 3 mahine mein kis ne 60-70 lakh ka 2BHK maanga tha?')">"60-70L ka 2BHK kisne maanga?"</button>
+          <button class="chip" onclick="quickAsk('Aaj kis ko call karun jo deal close kar sakta hai?')">"Aaj kis ko call karun?"</button>
+        </div>
+      </div>
+
+      <div id="answerSlot"></div>
+
+      <!-- Proactive 1-Tap Agent Actions -->
+      <div id="agentSlot"></div>
+
+      <!-- Compact Data Summary Strip -->
+      <div class="data-strip">
+        <div class="data-info">
+          <span class="status-dot"></span>
+          <span id="dataSummary">Data load ho raha hai...</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="openUploadModal()">＋ Chat / Call / Email</button>
+          <button class="btn btn-soft btn-sm" onclick="loadDemoData()">⚡ Demo Try</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         VIEW 2: AAJ KI CALL LIST
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="view" id="view-calls">
+      <div class="row">
+        <div>
+          <h2 class="section-title" id="callListTitle">Aaj Ki Call List</h2>
+          <p class="muted" id="callListSub">Serious (HOT) buyers sabse upar dikhte hain.</p>
+        </div>
+        <button class="btn btn-sm" id="copyListBtn" onclick="copyCallSheet()">📋 Copy List</button>
+      </div>
+
+      <div class="filter-row">
+        <button class="filter-pill active" id="flt-ALL" onclick="setFilter('ALL')">Sab</button>
+        <button class="filter-pill" id="flt-HOT" onclick="setFilter('HOT')">🔥 Aaj Call (HOT)</button>
+        <button class="filter-pill" id="flt-WARM" onclick="setFilter('WARM')">Follow-up</button>
+        <button class="filter-pill" id="flt-COLD" onclick="setFilter('COLD')">Baad Mein</button>
+      </div>
+
+      <div class="buyer-grid" id="buyerListSlot">
+        <div class="card muted" style="text-align:center;">Buyers load ho rahe hain...</div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         VIEW 3: VISIT NOTE & REMINDERS
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="view" id="view-visit">
+      <div class="card">
+        <h2 class="section-title" id="visitTitle">Post-Visit Voice Note</h2>
+        <p class="muted" id="visitSub" style="margin:4px 0 14px;">Site visit ke baad 30 second bolo ya likho — feedback, follow-up aur reminder khud ban jaayega.</p>
+
+        <textarea
+          id="visitInput"
+          class="big-note"
+          placeholder="Jaise: Gupta ji ko 3BHK dikhaya, kitchen pasand aaya par 90 lakh zyada laga, parso phir baat karni hai."
+        ></textarea>
+
+        <div class="row" style="margin-top:12px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn" id="micVisitBtn" onclick="startMic('visitInput', 'micVisitBtn', false)">🎤 Bolkar Likhein</button>
+            <button class="btn btn-ghost btn-sm" onclick="fillSampleNote()">Sample Try Karein</button>
+          </div>
+          <button class="btn btn-primary" onclick="analyzeVisitNote()">Analyze &amp; Save</button>
+        </div>
+
+        <div id="visitDraftSlot"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <h3 class="section-title" id="remListTitle" style="font-size:16px;">Meri Reminders</h3>
+          <span class="muted" id="remCount">0 active</span>
+        </div>
+        <div id="reminderListSlot">
+          <p class="muted" style="padding:10px 0;">Abhi koi reminder nahi hai.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         VIEW 4: PROFILE
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="view" id="view-profile">
+      <div class="card">
+        <div class="profile-hero">
+          <div class="profile-avatar" id="profAvatar">B</div>
+          <div style="min-width:0; flex:1;">
+            <div class="section-title" id="profNameHeading">Broker</div>
+            <div class="muted" id="profSubText">DealBrain • Smart WhatsApp Memory</div>
+          </div>
+          <button class="btn btn-sm" onclick="toggleLang()" id="profLangBtn">Switch Language</button>
+        </div>
+
+        <div class="profile-stats">
+          <div class="pstat">
+            <div class="pstat-val" id="pStatBuyers">0</div>
+            <div class="pstat-lbl" id="pLblBuyers">Buyers</div>
+          </div>
+          <div class="pstat">
+            <div class="pstat-val" id="pStatMsgs">0</div>
+            <div class="pstat-lbl" id="pLblMsgs">Messages</div>
+          </div>
+          <div class="pstat">
+            <div class="pstat-val" id="pStatRems">0</div>
+            <div class="pstat-lbl" id="pLblRems">Reminders</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="display:grid; gap:14px;">
+        <h3 class="section-title" id="profDetailsTitle" style="font-size:16px;">Meri Details</h3>
+        <div class="field">
+          <label id="profBrokerLabel">Aapka Naam (WhatsApp export wala naam)</label>
+          <input id="profBrokerName" type="text" placeholder="Jaise: Rajesh Sharma ya You" />
+        </div>
+        <div class="field">
+          <label id="profGeminiLabel">Gemini AI Key (Optional — bina key ke bhi chalta hai)</label>
+          <input id="profGeminiKey" type="password" placeholder="AIza..." />
+        </div>
+        <div class="row" style="justify-content:flex-end;">
+          <button class="btn btn-primary" id="profSaveBtn" onclick="saveProfile()">Save Karein</button>
+        </div>
+      </div>
+
+      <div class="card" style="display:grid; gap:12px;">
+        <div class="row">
+          <div>
+            <h3 class="section-title" style="font-size:16px;">⏰ Subah AI Super-Agent</h3>
+            <p class="muted" style="font-size:12px; margin-top:2px;">WhatsApp (<code>.txt/.zip</code>) + Call Recording (<code>.mp3/.wav/.m4a</code>) + Email (<code>.eml</code>) ko roz subah merge karke agent actions banata hai.</p>
+          </div>
+          <label style="display:flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700; cursor:pointer;">
+            <input type="checkbox" id="aiEnabled" checked />
+            Active
+          </label>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="openUploadModal('wa')">💬 WhatsApp Import</button>
+          <button class="btn btn-sm" onclick="openUploadModal('call')">📞 Call Recording Import</button>
+          <button class="btn btn-sm" onclick="openUploadModal('email')">✉️ Email Import</button>
+          <button class="btn btn-sm" onclick="loadDemoData()">⚡ Demo Data</button>
+          <button class="btn btn-danger btn-sm" id="profClearBtn" onclick="clearAllChats()">🗑 Data Saaf Karein</button>
+        </div>
+
+        <div class="agent-schedule-grid">
+          <div class="field">
+            <label>Roz Subah Time</label>
+            <input id="aiTime" type="time" value="08:30" />
+          </div>
+          <div class="field">
+            <label>Watch Folder Path</label>
+            <input id="aiFolder" type="text" placeholder=".../whatsapp-inbox" />
+          </div>
+        </div>
+
+        <div class="muted" id="aiStatusLine" style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:12.5px;">
+          Agent status load ho raha hai...
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+          <button class="btn btn-sm" onclick="saveAutoImportSettings()">Save Schedule</button>
+          <button class="btn btn-primary btn-sm" onclick="runAutoImportNow()">▶ Abhi Import Karein</button>
+        </div>
+      </div>
+
+      <div class="card" style="display:grid; gap:12px;">
+        <div class="row">
+          <div>
+            <h3 class="section-title" style="font-size:16px;">💬 WhatsApp Business API Test</h3>
+            <p class="muted" style="font-size:12px; margin-top:2px;"><code>whatapi.in</code> / Meta Cloud API se live test message bhejein (token <code>.env</code> se safe load hota hai).</p>
+          </div>
+          <span class="agent-badge" id="waApiBadge">Checking...</span>
+        </div>
+
+        <div class="agent-schedule-grid">
+          <div class="field">
+            <label>Test Mobile (+91...)</label>
+            <input id="waTestTo" type="text" placeholder="9198xxxxxxxx" />
+          </div>
+          <div class="field">
+            <label>Test Message</label>
+            <input id="waTestText" type="text" value="Namaste! DealBrain WhatsApp Business API live test successful." />
+          </div>
+        </div>
+
+        <div class="muted" id="waApiResult" style="font-size:12.5px;"></div>
+
+        <div style="display:flex; justify-content:flex-end;">
+          <button class="btn btn-primary btn-sm" onclick="sendWaTestMsg()">📤 Send Test Message</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom 4-Tab Bar -->
+  <nav class="mob-nav" aria-label="Mobile navigation">
+    <div class="mob-nav-inner">
+      <button class="mob-tab active" id="mtab-ask" onclick="switchView('ask')"><span class="ico">🔍</span>Yaad Karo</button>
+      <button class="mob-tab" id="mtab-calls" onclick="switchView('calls')"><span class="ico">📞</span>Call List</button>
+      <button class="mob-tab" id="mtab-visit" onclick="switchView('visit')"><span class="ico">🎙️</span>Visit Note</button>
+      <button class="mob-tab" id="mtab-profile" onclick="switchView('profile')"><span class="ico">👤</span>Profile</button>
+    </div>
+  </nav>
+
+  <!-- Upload Modal (WhatsApp / Call / Email) -->
+  <div class="modal-bg" id="uploadModal" onclick="if(event.target===this) closeModal('uploadModal')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Chats, Calls ya Emails Add Karein</h3>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('uploadModal')">✕</button>
+      </div>
+
+      <div class="upload-tabs">
+        <button class="u-tab active" id="utab-wa" onclick="switchUploadTab('wa')">💬 WhatsApp</button>
+        <button class="u-tab" id="utab-call" onclick="switchUploadTab('call')">📞 Call</button>
+        <button class="u-tab" id="utab-email" onclick="switchUploadTab('email')">✉️ Email</button>
+      </div>
+
+      <div id="upane-wa" style="display:grid; gap:10px;">
+        <label class="file-drop">
+          <strong>WhatsApp Export (.txt ya .zip) chunein</strong><br/>
+          <span>WhatsApp → Chat → More → Export Chat → Without Media</span>
+          <input type="file" id="waFileInput" accept=".txt,.zip" multiple style="display:none;" onchange="handleWaFileLabel(this)" />
+        </label>
+        <div class="muted" id="waFileName" style="text-align:center;"></div>
+        <button class="btn btn-primary" onclick="uploadWaFiles()">Upload WhatsApp</button>
+        <div style="background:var(--brand-soft); border:1px solid var(--brand-border); border-radius:12px; padding:12px 14px; font-size:12.5px; color:#064e3b; line-height:1.5;">
+          <strong style="display:block; margin-bottom:4px;">📱 Phone Se 1-Tap Share (Best!)</strong>
+          1) Chrome se <strong>Install / Add to Home Screen</strong> karein.<br/>
+          2) WhatsApp mein: <strong>More → Export Chat → Without Media</strong>.<br/>
+          3) Share sheet mein <strong>DealBrain</strong> chunein — chat turant import hogi!
+          <div style="margin-top:8px;">
+            <button class="btn btn-sm" id="pwaInstallBtn" style="display:none; background:#fff; border-color:var(--brand); color:var(--brand);" onclick="installPwaApp()">📲 Install DealBrain App</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="upane-call" style="display:none; gap:10px;">
+        <div class="field">
+          <label>Buyer ka naam</label>
+          <input id="callBuyer" type="text" placeholder="Jaise: Sharma Ji" />
+        </div>
+        <label class="file-drop" style="padding:12px;">
+          <strong>Optional: Call Audio (.mp3 / .wav / .m4a) chunein</strong>
+          <input type="file" id="callAudioInput" accept="audio/*,.mp3,.wav,.m4a,.ogg,.opus,.webm" style="display:none;" onchange="document.getElementById('callAudioName').textContent=this.files?.[0]?.name || ''" />
+        </label>
+        <div class="muted" id="callAudioName" style="text-align:center; font-size:12px;"></div>
+        <div class="field">
+          <label>Ya call notes / transcript</label>
+          <textarea id="callText" rows="3" placeholder="Jaise: 5 lakh token ready hai, Saturday ko final karna hai"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="uploadCallNote()">Save Call Recording</button>
+      </div>
+
+      <div id="upane-email" style="display:none; gap:10px;">
+        <label class="file-drop" style="padding:12px;">
+          <strong>Optional: Email file (.eml / .txt) chunein</strong>
+          <input type="file" id="emailFileInput" accept=".eml,.txt" style="display:none;" onchange="document.getElementById('emailFileName').textContent=this.files?.[0]?.name || ''" />
+        </label>
+        <div class="muted" id="emailFileName" style="text-align:center; font-size:12px;"></div>
+        <div class="field">
+          <label>Ya email paste karein</label>
+          <textarea id="emailText" rows="4" placeholder="From: rahul@example.com&#10;Subject: Sector 137 3BHK&#10;Budget 85L, ready to move..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="uploadEmailNote()">Save Email</button>
+      </div>
+
+      <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; color:var(--muted); cursor:pointer;">
+        <input type="checkbox" id="consentCheck" checked style="margin-top:3px;" />
+        Main confirm karta hoon ki mere paas in buyer chats/calls ko follow-up ke liye save karne ki permission hai.
+      </label>
+    </div>
+  </div>
+
+  <!-- Full Conversation Timeline Modal -->
+  <div class="modal-bg" id="timelineModal" onclick="if(event.target===this) closeModal('timelineModal')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="tlTitle">Poori Baatcheet</h3>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('timelineModal')">✕</button>
+      </div>
+      <div id="tlBody" style="max-height:58vh; overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- Quick Reminder Modal -->
+  <div class="modal-bg" id="remModal" onclick="if(event.target===this) closeModal('remModal')">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-head">
+        <h3 id="remModalTitle">Reminder Lagao</h3>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('remModal')">✕</button>
+      </div>
+      <div class="field">
+        <label>Kya yaad rakhna hai?</label>
+        <textarea id="remNote" rows="3" placeholder="Jaise: Call karke parking slot confirm karna hai"></textarea>
+      </div>
+      <div class="field">
+        <label>Kab?</label>
+        <input id="remDue" type="text" value="Kal subah 10 baje" />
+      </div>
+      <button class="btn btn-primary" onclick="saveQuickReminder()">Save Reminder</button>
+    </div>
+  </div>
+
+  <!-- PIN Gate Modal (only when DEAL_BRAIN_PIN is set) -->
+  <div class="modal-bg" id="pinModal">
+    <div class="modal-card" style="max-width:360px; text-align:center;">
+      <h3>🔒 DealBrain PIN</h3>
+      <div class="field">
+        <input id="pinInput" type="password" placeholder="PIN daalein" onkeydown="if(event.key==='Enter') submitPin()" />
+      </div>
+      <button class="btn btn-primary" onclick="submitPin()">Unlock</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let allBuyers = [];
+    let callFilter = 'ALL';
+    let pendingVisitDraft = null;
+    let activeRemBuyer = null;
+    let uiLang = localStorage.getItem('db_ui_lang') || 'hinglish';
+
+    const I18N = {
+      hinglish: {
+        sub: 'Broker ki WhatsApp Yaaddasht',
+        tabAsk: '🔍 Yaad Karo',
+        tabCalls: '📞 Call List',
+        tabVisit: '🎙️ Visit Note',
+        tabProfile: '👤 Profile',
+        mAsk: 'Yaad Karo',
+        mCalls: 'Call List',
+        mVisit: 'Visit Note',
+        mProfile: 'Profile',
+        addData: '＋ Add Data',
+        heroTitle: 'Purani baat turant yaad karo',
+        heroSub: 'Apne WhatsApp chats, call recordings aur emails se seedha Hinglish mein poochho.',
+        askPh: 'Jaise: Sharma ji ne last time kya bola tha?',
+        askBtn: 'Khojo',
+        callTitle: 'Aaj Ki Call List',
+        callSub: 'Serious (HOT) buyers sabse upar dikhte hain.',
+        fltAll: 'Sab',
+        fltHot: '🔥 Aaj Call (HOT)',
+        fltWarm: 'Follow-up',
+        fltCold: 'Baad Mein',
+        stageHot: '🔥 Aaj Call Karo',
+        stageWarm: 'Follow-up',
+        stageCold: 'Baad Mein',
+        waBtn: '💬 WhatsApp Bhejo',
+        chatBtn: 'Poori Chat',
+        remBtn: '⏰ Reminder',
+        visitTitle: 'Post-Visit Voice Note',
+        visitSub: 'Site visit ke baad 30 second bolo ya likho — feedback, follow-up aur reminder khud ban jaayega.',
+        remTitle: 'Meri Reminders',
+        doneBtn: '✓ Ho Gaya',
+        reopenBtn: 'Wapas Kholo',
+        toggleLabel: 'EN',
+        agentTitle: 'Agent ne aaj ke kaam taiyaar kiye',
+        agentBadge: '1-Tap Approve',
+        agentDoneAll: '✓ Aaj ke saare agent kaam poore ho gaye!',
+        agentApproveWa: '✓ Approve & WhatsApp',
+        agentApproveRem: '✓ Save Reminder',
+        agentLater: 'Baad Mein',
+        profDetails: 'Meri Details',
+        profBrokerLbl: 'Aapka Naam (WhatsApp export wala naam)',
+        profSave: 'Save Karein',
+        profData: 'Mera Data',
+        profClear: '🗑 Data Saaf Karein',
+        profLangSwitch: 'Switch to English',
+      },
+      en: {
+        sub: 'Smart WhatsApp Memory',
+        tabAsk: '🔍 Ask Memory',
+        tabCalls: '📞 Call List',
+        tabVisit: '🎙️ Visit Note',
+        tabProfile: '👤 Profile',
+        mAsk: 'Memory',
+        mCalls: 'Call List',
+        mVisit: 'Visit Note',
+        mProfile: 'Profile',
+        addData: '＋ Add Data',
+        heroTitle: 'Recall any buyer conversation instantly',
+        heroSub: 'Search across your WhatsApp chats, call notes and emails in plain English or Hinglish.',
+        askPh: 'e.g. What did Sharma ji say last time?',
+        askBtn: 'Search',
+        callTitle: "Today's Call List",
+        callSub: 'Most serious (HOT) buyers appear at the top.',
+        fltAll: 'All',
+        fltHot: '🔥 Call Today (HOT)',
+        fltWarm: 'Follow-up',
+        fltCold: 'Later',
+        stageHot: '🔥 Call Today',
+        stageWarm: 'Follow-up',
+        stageCold: 'Later',
+        waBtn: '💬 Send WhatsApp',
+        chatBtn: 'Full Chat',
+        remBtn: '⏰ Reminder',
+        visitTitle: 'Post-Visit Voice Note',
+        visitSub: 'Speak or type a 30-second note after a site visit — feedback and reminder save automatically.',
+        remTitle: 'My Reminders',
+        doneBtn: '✓ Done',
+        reopenBtn: 'Reopen',
+        toggleLabel: 'Hinglish',
+        agentTitle: 'Agent prepared today’s actions',
+        agentBadge: '1-Tap Approve',
+        agentDoneAll: '✓ All agent tasks for today are done!',
+        agentApproveWa: '✓ Approve & WhatsApp',
+        agentApproveRem: '✓ Save Reminder',
+        agentLater: 'Later',
+        profDetails: 'My Details',
+        profBrokerLbl: 'Your Name (as shown in WhatsApp export)',
+        profSave: 'Save Changes',
+        profData: 'My Data',
+        profClear: '🗑 Clear All Data',
+        profLangSwitch: 'Switch to Hinglish',
+      },
+    };
+
+    function t(key) { return (I18N[uiLang] || I18N.hinglish)[key] || key; }
+
+    function applyLanguage() {
+      const subEl = document.querySelector('.brand-sub');
+      if (subEl) subEl.textContent = t('sub');
+      const tabAsk = document.getElementById('tab-ask');
+      if (tabAsk) tabAsk.textContent = t('tabAsk');
+      const badge = document.getElementById('hotBadge');
+      const tabCalls = document.getElementById('tab-calls');
+      if (tabCalls && badge) {
+        tabCalls.innerHTML = `${t('tabCalls')} `;
+        tabCalls.appendChild(badge);
+      }
+      const tabVisit = document.getElementById('tab-visit');
+      if (tabVisit) tabVisit.textContent = t('tabVisit');
+      const tabProfile = document.getElementById('tab-profile');
+      if (tabProfile) tabProfile.textContent = t('tabProfile');
+      const mAsk = document.getElementById('mtab-ask');
+      if (mAsk) mAsk.innerHTML = `<span class="ico">🔍</span>${t('mAsk')}`;
+      const mCalls = document.getElementById('mtab-calls');
+      if (mCalls) mCalls.innerHTML = `<span class="ico">📞</span>${t('mCalls')}`;
+      const mVisit = document.getElementById('mtab-visit');
+      if (mVisit) mVisit.innerHTML = `<span class="ico">🎙️</span>${t('mVisit')}`;
+      const mProfile = document.getElementById('mtab-profile');
+      if (mProfile) mProfile.innerHTML = `<span class="ico">👤</span>${t('mProfile')}`;
+      const pDet = document.getElementById('profDetailsTitle');
+      if (pDet) pDet.textContent = t('profDetails');
+      const pLbl = document.getElementById('profBrokerLabel');
+      if (pLbl) pLbl.textContent = t('profBrokerLbl');
+      const pSave = document.getElementById('profSaveBtn');
+      if (pSave) pSave.textContent = t('profSave');
+      const pClear = document.getElementById('profClearBtn');
+      if (pClear) pClear.textContent = t('profClear');
+      const pLang = document.getElementById('profLangBtn');
+      if (pLang) pLang.textContent = t('profLangSwitch');
+      document.getElementById('langBtn').textContent = t('toggleLabel');
+      document.getElementById('addDataBtn').textContent = t('addData');
+      document.getElementById('askHeroTitle').textContent = t('heroTitle');
+      document.getElementById('askHeroSub').textContent = t('heroSub');
+      document.getElementById('askInput').placeholder = t('askPh');
+      document.getElementById('askSubmitBtn').textContent = t('askBtn');
+      document.getElementById('callListTitle').textContent = t('callTitle');
+      document.getElementById('callListSub').textContent = t('callSub');
+      document.getElementById('flt-ALL').textContent = t('fltAll');
+      document.getElementById('flt-HOT').textContent = t('fltHot');
+      document.getElementById('flt-WARM').textContent = t('fltWarm');
+      document.getElementById('flt-COLD').textContent = t('fltCold');
+      document.getElementById('visitTitle').textContent = t('visitTitle');
+      document.getElementById('visitSub').textContent = t('visitSub');
+      document.getElementById('remListTitle').textContent = t('remTitle');
+      renderCallList();
+      if (window._latestReminders) renderReminders(window._latestReminders);
+      if (window._latestAgent) renderAgentActions(window._latestAgent);
+    }
+
+    function toggleLang() {
+      uiLang = uiLang === 'hinglish' ? 'en' : 'hinglish';
+      localStorage.setItem('db_ui_lang', uiLang);
+      applyLanguage();
+    }
+
+    const CHANNEL_LABEL = { WHATSAPP: '💬 WhatsApp', CALL: '📞 Call', EMAIL: '✉️ Email' };
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function fmtBold(s) {
+      return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3400);
+    }
+
+    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    function switchView(view) {
+      ['ask', 'calls', 'visit', 'profile'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('active', v === view);
+        document.getElementById(`tab-${v}`).classList.toggle('active', v === view);
+        document.getElementById(`mtab-${v}`).classList.toggle('active', v === view);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const url = new URL(window.location.href);
+      url.searchParams.set('view', view);
+      history.replaceState({}, '', url.toString());
+    }
+
+    function switchUploadTab(tab) {
+      ['wa', 'call', 'email'].forEach(t => {
+        document.getElementById(`utab-${t}`).classList.toggle('active', t === tab);
+        document.getElementById(`upane-${t}`).style.display = t === tab ? 'grid' : 'none';
+      });
+    }
+
+    function openUploadModal(tab) {
+      if (tab) switchUploadTab(tab);
+      openModal('uploadModal');
+    }
+
+    function handleWaFileLabel(input) {
+      const names = Array.from(input.files || []).map(f => f.name).join(', ');
+      document.getElementById('waFileName').textContent = names ? `Selected: ${names}` : '';
+    }
+
+    // ── Load State ──────────────────────────────────────────────────────
+    async function loadState() {
+      try {
+        const hRes = await fetch('/api/health');
+        const health = await hRes.json();
+        if (health.pinRequired && !health.authenticated) {
+          openModal('pinModal');
+          return;
+        }
+        closeModal('pinModal');
+
+        const res = await fetch('/api/state');
+        const state = await res.json();
+
+        // Merge & sort buyers by priority
+        const map = new Map();
+        (state.callList || []).forEach(b => map.set(b.threadId, b));
+        (state.threads || []).forEach(b => { if (!map.has(b.threadId)) map.set(b.threadId, b); });
+        allBuyers = Array.from(map.values())
+          .sort((a, b) => (b.callPriorityScore || 0) - (a.callPriorityScore || 0));
+
+        const ch = state.channelCounts || { WHATSAPP: 0, CALL: 0, EMAIL: 0 };
+        document.getElementById('dataSummary').textContent = state.totalThreads > 0
+          ? `${state.totalThreads} buyers • ${ch.WHATSAPP} WhatsApp • ${ch.CALL} Calls • ${ch.EMAIL} Emails`
+          : 'Shuru karne ke liye chat upload karein ya Demo try karein';
+
+        const hotCount = allBuyers.filter(b => b.stage === 'HOT').length;
+        const badge = document.getElementById('hotBadge');
+        if (hotCount > 0) {
+          badge.textContent = hotCount;
+          badge.style.display = 'inline-block';
+        } else {
+          badge.style.display = 'none';
+        }
+
+        renderCallList();
+        renderReminders(state.reminders || []);
+        updateProfileView(state);
+        await Promise.all([loadAgentActions(), loadAutoImportStatus(), loadWaApiStatus()]);
+      } catch {
+        showToast('Server se connect nahi ho paaya.');
+      }
+    }
+
+    // ── Agentic Mode: Proactive 1-Tap Actions ───────────────────────────
+    const AGENT_TYPE_LABEL = {
+      CLOSING_PUSH: '🔥 Closing',
+      SILENCE_RESCUE: '⏰ Silent',
+      OBJECTION_MATCH: '🏠 Flat Match',
+      AUTO_REMINDER: '📌 Reminder',
+    };
+
+    async function loadAgentActions() {
+      try {
+        const res = await fetch('/api/agent/actions');
+        if (!res.ok) return;
+        const data = await res.json();
+        window._latestAgent = data;
+        renderAgentActions(data);
+      } catch {
+        // Silent fail if empty
+      }
+    }
+
+    let agentExpanded = false;
+
+    function toggleAgentExpand() {
+      agentExpanded = !agentExpanded;
+      if (window._latestAgent) renderAgentActions(window._latestAgent);
+    }
+
+    function renderAgentActions(data) {
+      const slot = document.getElementById('agentSlot');
+      if (!slot) return;
+      const actions = data?.actions || [];
+
+      if (!actions.length) {
+        if ((data?.approvedTodayCount || 0) > 0) {
+          slot.innerHTML = `<div class="data-strip" style="background:var(--brand-soft); border-color:var(--brand-border); color:var(--brand-hover); font-weight:600; font-size:13px;">${t('agentDoneAll')} (${data.approvedTodayCount})</div>`;
+        } else {
+          slot.innerHTML = '';
+        }
+        return;
+      }
+
+      window._agentActionsMap = {};
+      actions.forEach(a => { window._agentActionsMap[a.id] = a; });
+
+      const previewNames = actions.slice(0, 2).map(a => a.buyerName).join(', ');
+      const extraCount = actions.length > 2 ? ` +${actions.length - 2}` : '';
+      const heading = uiLang === 'en'
+        ? `Agent Actions — ${actions.length} ready`
+        : `Agent ne ${actions.length} kaam taiyaar kiye`;
+      const btnText = agentExpanded
+        ? (uiLang === 'en' ? 'Hide' : 'Chhupao')
+        : (uiLang === 'en' ? 'View →' : 'Dekho →');
+
+      slot.innerHTML = `
+        <div class="agent-card">
+          <div class="agent-slim-row" onclick="toggleAgentExpand()">
+            <div class="agent-slim-left">
+              <div class="agent-bolt">⚡</div>
+              <div style="min-width:0; flex:1;">
+                <div class="agent-title">${esc(heading)}</div>
+                <div class="agent-preview">${esc(previewNames)}${extraCount} • ${t('agentBadge')}</div>
+              </div>
+            </div>
+            <button class="btn btn-soft btn-sm" type="button" onclick="event.stopPropagation(); toggleAgentExpand();">${btnText}</button>
+          </div>
+          ${agentExpanded ? `
+            <div class="agent-list">
+              ${actions.slice(0, 4).map(a => `
+                <div class="agent-item">
+                  <div class="agent-item-top">
+                    <div class="agent-headline">${esc(a.headline)}</div>
+                    <span class="agent-type at-${a.type}">${AGENT_TYPE_LABEL[a.type] || a.type}</span>
+                  </div>
+                  <div class="agent-reason">${esc(a.reason)}</div>
+                  ${a.type !== 'AUTO_REMINDER' && a.draftMessage
+                    ? `<div class="agent-draft">"${esc(a.draftMessage)}"</div>`
+                    : ''}
+                  <div class="agent-actions">
+                    <button class="btn btn-primary btn-sm" onclick="approveAgent('${esc(a.id)}')">
+                      ${a.type === 'AUTO_REMINDER' ? t('agentApproveRem') : t('agentApproveWa')}
+                    </button>
+                    <button class="btn btn-sm" onclick="dismissAgent('${esc(a.id)}')">${t('agentLater')}</button>
+                  </div>
+                </div>`).join('')}
+            </div>` : ''}
+        </div>`;
+    }
+
+    async function approveAgent(actionId) {
+      const item = window._agentActionsMap?.[actionId];
+      if (!item) return;
+      const res = await fetch('/api/agent/actions/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actionId: item.id,
+          threadId: item.threadId,
+          type: item.type,
+          draftMessage: item.draftMessage,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.message || 'Done! ✅');
+        if (!data.apiSent && data.waUrl) window.open(data.waUrl, '_blank');
+        await loadState();
+      } else {
+        showToast(data.error || 'Action fail ho gaya.');
+      }
+    }
+
+    async function dismissAgent(actionId) {
+      const res = await fetch('/api/agent/actions/dismiss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actionId }),
+      });
+      if (res.ok) {
+        showToast('Snoozed for today 👍');
+        await loadAgentActions();
+      }
+    }
+
+    // ── View 1: Hinglish Search ─────────────────────────────────────────
+    async function quickAsk(q) {
+      document.getElementById('askInput').value = q;
+      await runAsk();
+    }
+
+    async function runAsk() {
+      const question = document.getElementById('askInput').value.trim();
+      if (!question) return showToast('Pehle apna sawaal likhein.');
+      const slot = document.getElementById('answerSlot');
+      slot.innerHTML = `<div class="answer-card"><div class="muted">Aapki purani chats check ho rahi hain...</div></div>`;
+
+      const res = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        slot.innerHTML = `<div class="answer-card">${esc(data.error || 'Jawab nahi mila.')}</div>`;
+        return;
+      }
+
+      const citations = data.citations || [];
+      const quotesHtml = citations.map(c => `
+        <div class="quote-item">
+          <div class="quote-head">
+            <div class="quote-meta">
+              <span class="ch-pill">${CHANNEL_LABEL[c.channel] || c.channel}</span>
+              ${esc(c.buyerName)} • ${esc(c.displayTime)}
+            </div>
+            <button class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:11.5px;" onclick="openTimeline('${esc(c.threadId)}', '${esc(c.buyerName)}')">Poori Chat →</button>
+          </div>
+          <div class="quote-text">"${esc(c.quote)}"</div>
+        </div>`).join('');
+
+      slot.innerHTML = `
+        <div class="answer-card">
+          <div class="answer-eyebrow">
+            <span>✓ Purani baat mil gayi</span>
+            <span style="color:var(--muted); font-weight:600; text-transform:none; letter-spacing:0;">${citations.length} saboot</span>
+          </div>
+          <div class="answer-body">${fmtBold(data.answerHinglish)}</div>
+          ${citations.length ? `<div class="sources-title">Asli Messages:</div>${quotesHtml}` : ''}
+        </div>`;
+    }
+
+    // ── View 2: Aaj Ki Call List ────────────────────────────────────────
+    function setFilter(f) {
+      callFilter = f;
+      ['ALL', 'HOT', 'WARM', 'COLD'].forEach(k => {
+        document.getElementById(`flt-${k}`).classList.toggle('active', k === f);
+      });
+      renderCallList();
+    }
+
+    function renderCallList() {
+      const slot = document.getElementById('buyerListSlot');
+      const items = callFilter === 'ALL'
+        ? allBuyers
+        : allBuyers.filter(b => b.stage === callFilter);
+
+      if (!items.length) {
+        slot.innerHTML = `
+          <div class="card" style="text-align:center;">
+            <p class="muted" style="margin-bottom:12px;">Is list mein abhi koi buyer nahi hai.</p>
+            <button class="btn btn-primary btn-sm" onclick="loadDemoData()">⚡ Demo Buyers Load Karein</button>
+          </div>`;
+        return;
+      }
+
+      const stageText = { HOT: t('stageHot'), WARM: t('stageWarm'), COLD: t('stageCold') };
+
+      slot.innerHTML = items.map(b => {
+        const metaParts = [];
+        if (b.bhk) metaParts.push(`${b.bhk} BHK`);
+        if (b.localities?.length) metaParts.push(b.localities.slice(0, 2).join(', '));
+        const chs = (b.channels || ['WHATSAPP']).map(c => CHANNEL_LABEL[c]?.split(' ')[0] || '💬').join(' ');
+        const lastQuote = b.lastBuyerMessage || '';
+        const draft = b.signals?.recommendedNextMessage || `Namaste ${b.buyerName}, aapke flat ke baare mein baat karni thi.`;
+        const digits = String(b.phone || '').replace(/\D/g, '');
+        const waHref = `https://wa.me/${digits}?text=${encodeURIComponent(draft)}`;
+
+        return `
+          <article class="buyer-card stage-${b.stage}">
+            <div class="row" style="align-items:flex-start;">
+              <div>
+                <div class="buyer-name">${esc(b.buyerName)}</div>
+                <div class="buyer-meta">${chs} &nbsp;${esc(metaParts.join(' • ') || 'Property inquiry')}</div>
+              </div>
+              <span class="stage-pill sp-${b.stage}">${stageText[b.stage] || b.stage}</span>
+            </div>
+            ${b.callReason ? `<div class="buyer-reason">${esc(b.callReason)}</div>` : ''}
+            ${lastQuote ? `<div class="buyer-quote">"${esc(lastQuote)}"</div>` : ''}
+            <div class="buyer-actions">
+              <a href="${waHref}" target="_blank" class="btn btn-primary btn-sm">${t('waBtn')}</a>
+              <button class="btn btn-sm" onclick="openTimeline('${esc(b.threadId)}', '${esc(b.buyerName)}')">${t('chatBtn')}</button>
+              <button class="btn btn-sm" onclick="openRemModal('${esc(b.threadId)}', '${esc(b.buyerName)}')">${t('remBtn')}</button>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    function copyCallSheet() {
+      const hot = allBuyers.filter(b => b.stage === 'HOT' || b.stage === 'WARM').slice(0, 5);
+      if (!hot.length) return showToast('Call list abhi khali hai.');
+      const text = ['📞 Aaj Ki Call List — DealBrain', ...hot.map((b, i) =>
+        `${i + 1}. ${b.buyerName} (${b.stage}) — ${b.bhk ? b.bhk + 'BHK ' : ''}${b.localities?.join(', ') || ''}`
+      )].join('\n');
+      navigator.clipboard?.writeText(text);
+      showToast('Call list copy ho gayi! ✅');
+    }
+
+    // ── View 3: Post-Visit Voice Note & Reminders ───────────────────────
+    function fillSampleNote() {
+      document.getElementById('visitInput').value =
+        'Gupta ji ko 3BHK dikhaya, kitchen pasand aaya par 90 lakh zyada laga, parso phir baat karni hai.';
+      analyzeVisitNote();
+    }
+
+    async function analyzeVisitNote() {
+      const transcript = document.getElementById('visitInput').value.trim();
+      if (!transcript) return showToast('Pehle visit note bolein ya likhein.');
+      const slot = document.getElementById('visitDraftSlot');
+      slot.innerHTML = `<div class="confirm-box"><div class="muted">Note samajh rahe hain...</div></div>`;
+
+      const res = await fetch('/api/voice-visit/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transcript }),
+      });
+      const draft = await res.json();
+      if (!res.ok) {
+        slot.innerHTML = '';
+        return showToast(draft.error || 'Note analyze nahi hua.');
+      }
+
+      pendingVisitDraft = draft;
+      const props = (draft.suggestedProperties || []).slice(0, 2);
+      slot.innerHTML = `
+        <div class="confirm-box">
+          <div class="confirm-line">${esc(draft.oneLineConfirmation)}</div>
+          ${props.length ? `
+            <div class="prop-tags">
+              ${props.map(p => `<span class="prop-tag">🏠 ${esc(p.title)} (₹${p.priceLakhs}L)</span>`).join('')}
+            </div>` : ''}
+          ${draft.followUpWhatsAppDraft ? `
+            <div class="draft-preview">
+              <strong style="color:var(--brand); font-size:11.5px;">READY WHATSAPP MESSAGE:</strong><br/>
+              ${esc(draft.followUpWhatsAppDraft)}
+            </div>` : ''}
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="confirmVisitDraft()">✓ Pakka Save Karein</button>
+            <button class="btn btn-sm" onclick="pendingVisitDraft=null; document.getElementById('visitDraftSlot').innerHTML='';">Edit</button>
+          </div>
+        </div>`;
+    }
+
+    async function confirmVisitDraft() {
+      if (!pendingVisitDraft) return;
+      const res = await fetch('/api/voice-visit/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(pendingVisitDraft),
+      });
+      if (res.ok) {
+        pendingVisitDraft = null;
+        document.getElementById('visitInput').value = '';
+        document.getElementById('visitDraftSlot').innerHTML = '';
+        showToast('Visit note aur reminder save ho gaya! ✅');
+        await loadState();
+      } else {
+        showToast('Save karne mein dikkat aayi.');
+      }
+    }
+
+    function renderReminders(reminders) {
+      window._latestReminders = reminders;
+      const slot = document.getElementById('reminderListSlot');
+      const activeCount = reminders.filter(r => r.status !== 'DONE').length;
+      document.getElementById('remCount').textContent = `${activeCount} baaki`;
+
+      if (!reminders.length) {
+        slot.innerHTML = `<p class="muted" style="padding:10px 0;">Abhi koi reminder nahi hai. Upar visit note save karke dekho!</p>`;
+        return;
+      }
+
+      slot.innerHTML = reminders.slice(0, 10).map(r => {
+        const done = r.status === 'DONE';
+        return `
+          <div class="rem-item ${done ? 'done' : ''}">
+            <div style="min-width:0;">
+              <div class="rem-buyer">${esc(r.buyerName)}</div>
+              <div class="rem-due">⏰ ${esc(r.dueDateLabel)}</div>
+              <div class="rem-note">${esc(r.note)}</div>
+            </div>
+            <button class="btn btn-sm ${done ? '' : 'btn-soft'}" onclick="toggleReminder('${esc(r.id)}')">
+              ${done ? t('reopenBtn') : t('doneBtn')}
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    async function toggleReminder(id) {
+      const res = await fetch(`/api/reminders/${id}/toggle`, { method: 'POST' });
+      if (res.ok) await loadState();
+    }
+
+    function openRemModal(threadId, buyerName) {
+      activeRemBuyer = { threadId, buyerName };
+      document.getElementById('remModalTitle').textContent = `${buyerName} — Reminder`;
+      document.getElementById('remNote').value = '';
+      openModal('remModal');
+    }
+
+    async function saveQuickReminder() {
+      const customNote = document.getElementById('remNote').value.trim();
+      const dueDateLabel = document.getElementById('remDue').value.trim() || 'Kal subah';
+      if (!customNote || !activeRemBuyer) return showToast('Chhota sa note zaroor likhein.');
+      const res = await fetch('/api/reminders/auto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          threadId: activeRemBuyer.threadId,
+          triggerType: 'MANUAL',
+          customNote,
+          dueDateLabel,
+        }),
+      });
+      if (res.ok) {
+        closeModal('remModal');
+        showToast('Reminder save ho gaya! ✅');
+        await loadState();
+      } else {
+        showToast('Reminder save nahi hua.');
+      }
+    }
+
+    // ── Timeline Modal ──────────────────────────────────────────────────
+    async function openTimeline(threadId, buyerName) {
+      document.getElementById('tlTitle').textContent = `${buyerName} — Poori Baatcheet`;
+      document.getElementById('tlBody').innerHTML = `<p class="muted">Messages load ho rahe hain...</p>`;
+      openModal('timelineModal');
+
+      const res = await fetch(`/api/threads/${threadId}/messages`);
+      const data = await res.json();
+      const msgs = data.messages || [];
+      if (!msgs.length) {
+        document.getElementById('tlBody').innerHTML = `<p class="muted">Koi message nahi mila.</p>`;
+        return;
+      }
+
+      document.getElementById('tlBody').innerHTML = msgs.map(m => `
+        <div class="tl-msg ${m.isBroker ? 'tl-broker' : 'tl-buyer'}">
+          <div class="tl-meta">
+            <span>${CHANNEL_LABEL[m.channel] || m.channel} • ${esc(m.sender)}</span>
+            <span>${esc(m.displayTime)}</span>
+          </div>
+          <div>${esc(m.maskedText || m.rawText)}</div>
+        </div>`).join('');
+    }
+
+    // ── Voice Mic Helper ────────────────────────────────────────────────
+    function startMic(inputId, btnId, autoSubmit) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return showToast('Voice mic Chrome browser mein kaam karta hai.');
+      const btn = document.getElementById(btnId);
+      const rec = new SR();
+      rec.lang = 'en-IN';
+      btn.classList.add('listening');
+      showToast('Boliye, sun rahe hain...');
+      rec.onresult = (e) => {
+        const text = e.results[0][0].transcript;
+        document.getElementById(inputId).value = text;
+        if (autoSubmit) runAsk();
+      };
+      rec.onerror = () => showToast('Mic samajh nahi paaya, dubara try karein.');
+      rec.onend = () => btn.classList.remove('listening');
+      rec.start();
+    }
+
+    // ── Upload & Demo Actions ───────────────────────────────────────────
+    async function loadDemoData() {
+      showToast('Demo chats load ho rahi hain...');
+      const res = await fetch('/api/ingest/sample', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ consentAccepted: true }),
+      });
+      if (res.ok) {
+        showToast('Demo data ready! ✅');
+        await loadState();
+      }
+    }
+
+    async function uploadWaFiles() {
+      const list = document.getElementById('waFileInput').files;
+      if (!list?.length) return showToast('Pehle WhatsApp .txt ya .zip file chunein.');
+      const files = [];
+      for (const f of list) {
+        if (f.name.toLowerCase().endsWith('.zip')) {
+          const bytes = new Uint8Array(await f.arrayBuffer());
+          let bin = '';
+          for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          files.push({ fileName: f.name, zipBase64: btoa(bin) });
+        } else {
+          files.push({ fileName: f.name, contentText: await f.text() });
+        }
+      }
+      const res = await fetch('/api/ingest/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          consentAccepted: document.getElementById('consentCheck').checked,
+          files,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        closeModal('uploadModal');
+        showToast(`${data.importedMessages ?? ''} messages save ho gaye! ✅`);
+        await loadState();
+      } else {
+        showToast(data.error || 'Upload fail ho gaya.');
+      }
+    }
+
+    async function uploadCallNote() {
+      const buyerName = document.getElementById('callBuyer').value.trim();
+      const transcriptText = document.getElementById('callText').value.trim();
+      const audioFile = document.getElementById('callAudioInput')?.files?.[0];
+      if (!buyerName || (!transcriptText && !audioFile)) {
+        return showToast('Buyer naam aur call audio ya note zaroori hain.');
+      }
+      const payload = {
+        consentAccepted: document.getElementById('consentCheck').checked,
+        buyerName,
+        transcriptText: transcriptText || undefined,
+      };
+      if (audioFile) {
+        const bytes = new Uint8Array(await audioFile.arrayBuffer());
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        payload.audioFileName = audioFile.name;
+        payload.audioBase64 = btoa(bin);
+        payload.mimeType = audioFile.type || 'audio/mpeg';
+      }
+      const res = await fetch('/api/ingest/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        document.getElementById('callBuyer').value = '';
+        document.getElementById('callText').value = '';
+        document.getElementById('callAudioInput').value = '';
+        document.getElementById('callAudioName').textContent = '';
+        closeModal('uploadModal');
+        showToast('Call recording save ho gayi! ✅');
+        await loadState();
+      } else {
+        showToast('Save fail ho gaya.');
+      }
+    }
+
+    async function uploadEmailNote() {
+      const file = document.getElementById('emailFileInput')?.files?.[0];
+      const pasted = document.getElementById('emailText').value.trim();
+      const rawEmlOrText = file ? await file.text() : pasted;
+      if (!rawEmlOrText) return showToast('Email .eml file chunein ya text paste karein.');
+      const res = await fetch('/api/ingest/email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          consentAccepted: document.getElementById('consentCheck').checked,
+          fileName: file?.name,
+          rawEmlOrText,
+        }),
+      });
+      if (res.ok) {
+        document.getElementById('emailText').value = '';
+        if (document.getElementById('emailFileInput')) document.getElementById('emailFileInput').value = '';
+        if (document.getElementById('emailFileName')) document.getElementById('emailFileName').textContent = '';
+        closeModal('uploadModal');
+        showToast('Email save ho gaya! ✅');
+        await loadState();
+      } else {
+        showToast('Save fail ho gaya.');
+      }
+    }
+
+    async function submitPin() {
+      const pin = document.getElementById('pinInput').value;
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin }),
+      });
+      if (res.ok) { closeModal('pinModal'); await loadState(); }
+      else showToast('Galat PIN.');
+    }
+
+    function updateProfileView(state) {
+      const name = (state.brokerName || 'Broker').trim();
+      document.getElementById('profNameHeading').textContent = name;
+      document.getElementById('profAvatar').textContent = name.charAt(0).toUpperCase() || 'B';
+      document.getElementById('profBrokerName').value = state.brokerName || 'You';
+      document.getElementById('pStatBuyers').textContent = state.totalThreads || 0;
+      document.getElementById('pStatMsgs').textContent = state.totalMessages || 0;
+      const pendingRem = (state.reminders || []).filter(r => r.status !== 'DONE').length;
+      document.getElementById('pStatRems').textContent = pendingRem;
+    }
+
+    async function saveProfile() {
+      const brokerName = document.getElementById('profBrokerName').value.trim();
+      const geminiApiKey = document.getElementById('profGeminiKey').value.trim();
+      const body = { brokerName: brokerName || 'You' };
+      if (geminiApiKey) body.geminiApiKey = geminiApiKey;
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        document.getElementById('profGeminiKey').value = '';
+        showToast('Profile save ho gayi! ✅');
+        await loadState();
+      } else {
+        showToast('Profile save nahi hui.');
+      }
+    }
+
+    async function loadAutoImportStatus() {
+      try {
+        const res = await fetch('/api/agent/auto-import');
+        if (!res.ok) return;
+        const st = await res.json();
+        document.getElementById('aiEnabled').checked = Boolean(st.enabled);
+        document.getElementById('aiTime').value = st.scheduleTime || '08:30';
+        document.getElementById('aiFolder').value = st.watchFolder || '';
+        const by = st.lastSummary?.byChannel;
+        const lastText = st.lastSummary
+          ? `Last: WA ${by?.whatsapp ?? 0} • Call ${by?.calls ?? 0} • Email ${by?.emails ?? 0} (${st.lastSummary.importedMessages} msg)`
+          : 'Abhi tak koi auto-import run nahi hua';
+        const pend = st.pendingByChannel || { whatsapp: 0, calls: 0, emails: 0 };
+        document.getElementById('aiStatusLine').textContent =
+          `Next: ${st.nextRunLabel} • Pending: WA ${pend.whatsapp} / Call ${pend.calls} / Email ${pend.emails} • ${lastText}`;
+      } catch {
+        // Ignore silently
+      }
+    }
+
+    async function saveAutoImportSettings() {
+      const enabled = document.getElementById('aiEnabled').checked;
+      const scheduleTime = document.getElementById('aiTime').value || '08:30';
+      const watchFolder = document.getElementById('aiFolder').value.trim();
+      const res = await fetch('/api/agent/auto-import/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled, scheduleTime, watchFolder }),
+      });
+      if (res.ok) {
+        showToast(`Schedule save ho gaya (${scheduleTime})! ✅`);
+        await loadAutoImportStatus();
+      } else {
+        showToast('Schedule save nahi hua.');
+      }
+    }
+
+    async function runAutoImportNow() {
+      showToast('Folder scan ho raha hai...');
+      const res = await fetch('/api/agent/auto-import/run', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        const s = data.summary;
+        if (s.errors?.length) {
+          showToast(`Notice: ${s.errors[0]}`);
+        } else if (s.importedFiles > 0) {
+          const by = s.byChannel || { whatsapp: 0, calls: 0, emails: 0 };
+          showToast(`Imported! WA:${by.whatsapp} • Call:${by.calls} • Email:${by.emails} (${s.importedMessages} msg) ✅`);
+        } else {
+          showToast(`Koi nayi file nahi mili (${s.skippedFiles} already imported).`);
+        }
+        await loadState();
+      } else {
+        showToast('Import run fail ho gaya.');
+      }
+    }
+
+    async function loadWaApiStatus() {
+      try {
+        const res = await fetch('/api/whatsapp/status');
+        if (!res.ok) return;
+        const st = await res.json();
+        const badge = document.getElementById('waApiBadge');
+        if (st.configured) {
+          badge.textContent = '✓ Connected';
+          badge.style.background = 'var(--brand-soft)';
+          badge.style.color = 'var(--brand-hover)';
+          badge.style.borderColor = 'var(--brand-border)';
+        } else {
+          badge.textContent = 'Needs .env Token';
+          badge.style.background = 'var(--warm-soft)';
+          badge.style.color = 'var(--warm)';
+          badge.style.borderColor = 'var(--warm-border)';
+        }
+      } catch {}
+    }
+
+    async function sendWaTestMsg() {
+      const to = document.getElementById('waTestTo').value.trim();
+      const text = document.getElementById('waTestText').value.trim();
+      const out = document.getElementById('waApiResult');
+      if (!to || !text) return showToast('Mobile number aur message zaroori hain.');
+      out.textContent = 'Bhej rahe hain...';
+      const res = await fetch('/api/whatsapp/send-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to, text }),
+      });
+      const data = await res.json();
+      if (res.ok && data.sent) {
+        out.style.color = 'var(--brand-hover)';
+        out.textContent = `✅ ${data.reason}${data.messageId ? ` (ID: ${data.messageId})` : ''}`;
+        showToast('Live WhatsApp message sent! ✅');
+      } else {
+        out.style.color = 'var(--hot)';
+        out.textContent = `⚠️ ${data.reason || data.error || 'Send fail hua'}`;
+        showToast('Send fail — message dekhein.');
+      }
+    }
+
+    async function clearAllChats() {
+      if (!confirm('Saare buyers, chats aur reminders delete karne hain?')) return;
+      const res = await fetch('/api/data/clear', { method: 'POST' });
+      if (res.ok) {
+        showToast('Saara data saaf ho gaya.');
+        await loadState();
+      }
+    }
+
+    // ── PWA Install & Share Target Feedback ─────────────────────────────
+    let deferredInstallPrompt = null;
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('pwaInstallBtn');
+      if (btn) btn.style.display = 'inline-flex';
+    });
+
+    async function installPwaApp() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice?.outcome === 'accepted') {
+        showToast('DealBrain phone par install ho gaya! ✅');
+        const btn = document.getElementById('pwaInstallBtn');
+        if (btn) btn.style.display = 'none';
+      }
+      deferredInstallPrompt = null;
+    }
+
+    // Restore tab from ?view= and handle ?shared=1 redirect from /share-target
+    const pageUrl = new URL(window.location.href);
+    const initView = pageUrl.searchParams.get('view');
+    if (initView && ['ask', 'calls', 'visit', 'profile'].includes(initView)) {
+      switchView(initView);
+    }
+    if (pageUrl.searchParams.get('shared') === '1') {
+      const n = pageUrl.searchParams.get('imported') || '0';
+      setTimeout(() => showToast(`WhatsApp se ${n} message(s) seedha import ho gaye! ✅`), 400);
+      pageUrl.searchParams.delete('shared');
+      pageUrl.searchParams.delete('imported');
+      history.replaceState({}, '', pageUrl.toString());
+    }
+
+    applyLanguage();
+    loadState();
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: deal-brain
+    runtime: docker
+    plan: starter
+    envVars:
+      - key: PORT
+        value: "3002"
+      - key: DEAL_BRAIN_PIN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        value: "dealbrain-verify-token"
+    disk:
+      name: dealbrain-data
+      mountPath: /app/.dealbrain-data
+      sizeGB: 1

@@ -1,0 +1,6 @@
+node_modules/
+.env
+.dealbrain-data/
+whatsapp-inbox/*
+!whatsapp-inbox/README.txt
+*.log

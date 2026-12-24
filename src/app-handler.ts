@@ -1,0 +1,755 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { AutoImportAgent, inferBuyerNameFromAudioFile } from "./auto-import-agent.ts";
+import { DealBrainEngine } from "./deal-brain-engine.ts";
+import { parseMultipartFormData } from "./multipart.ts";
+import {
+  checkSupabaseHealth,
+  isSupabaseConfigured,
+  loadRemoteStore,
+  saveRemoteStore,
+} from "./supabase-store.ts";
+import { getWhatsAppApiStatus, sendWhatsAppTextMessage } from "./whatsapp-sender.ts";
+import type { DealBrainStoreData, StagingStyle, ToughPersonaId, VoiceVisitDraft } from "./types.ts";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const projectRoot = path.resolve(__dirname, "..");
+const isVercel = Boolean(process.env.VERCEL);
+const dataDir = isVercel ? path.join("/tmp", ".dealbrain-data") : path.join(projectRoot, ".dealbrain-data");
+const watchDir = isVercel ? path.join("/tmp", "whatsapp-inbox") : path.join(projectRoot, "whatsapp-inbox");
+const publicDir = path.join(projectRoot, "public");
+const supabaseStoreKey = process.env.SUPABASE_STORE_KEY?.trim() || "primary";
+
+// Zero-dep .env loader (does not overwrite existing environment variables)
+const envPath = path.join(projectRoot, ".env");
+if (fs.existsSync(envPath)) {
+  for (const rawLine of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    let val = line.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (!process.env[key]) process.env[key] = val;
+  }
+}
+
+export const engine = new DealBrainEngine(dataDir);
+export const autoImportAgent = new AutoImportAgent({
+  dataDir,
+  defaultWatchFolder: watchDir,
+  engine,
+});
+
+// Wire durable Supabase Postgres sync hook
+let hydratedFromSupabase = false;
+let storeDirty = false;
+
+engine.setPersistHook(() => {
+  if (isSupabaseConfigured()) {
+    storeDirty = true;
+  }
+});
+
+async function ensureHydratedFromSupabase() {
+  if (!isSupabaseConfigured()) return;
+  // On Vercel serverless, always fetch fresh remote state on cold start
+  if (hydratedFromSupabase && !isVercel) return;
+  try {
+    const remote = await loadRemoteStore<DealBrainStoreData>(supabaseStoreKey);
+    if (remote && (remote.threads?.length || remote.messages?.length || remote.brokerName)) {
+      engine.replaceStoreData(remote);
+    }
+    hydratedFromSupabase = true;
+  } catch (err) {
+    console.error("[Supabase] Hydrate failed:", err instanceof Error ? err.message : String(err));
+  }
+}
+
+async function flushSupabaseIfDirty() {
+  if (!storeDirty || !isSupabaseConfigured()) return;
+  storeDirty = false;
+  try {
+    await saveRemoteStore(supabaseStoreKey, engine.exportStoreData());
+  } catch (err) {
+    console.error("[Supabase] Persist failed:", err instanceof Error ? err.message : String(err));
+  }
+}
+
+const accessPin = process.env.DEAL_BRAIN_PIN?.trim() || "";
+const sessionSecret = process.env.DEAL_BRAIN_SESSION_SECRET?.trim() || "dealbrain-local-session-secret";
+
+function signPinCookie(pin: string): string {
+  return createHmac("sha256", sessionSecret).update(`pin:${pin}`).digest("hex");
+}
+
+function isRequestAuthenticated(req: http.IncomingMessage): boolean {
+  if (!accessPin) return true;
+  const cookieHeader = req.headers.cookie || "";
+  const match = cookieHeader.match(/(?:^|;\s*)db_auth=([^;]+)/);
+  if (!match) return false;
+  const expected = signPinCookie(accessPin);
+  const actual = match[1].trim();
+  if (expected.length !== actual.length) return false;
+  return timingSafeEqual(Buffer.from(expected), Buffer.from(actual));
+}
+
+function sendJson(res: http.ServerResponse, status: number, body: unknown) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  res.end(payload);
+}
+
+async function readRawBody(req: http.IncomingMessage): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+
+async function readJsonBody<T>(req: http.IncomingMessage): Promise<T> {
+  const raw = (await readRawBody(req)).toString("utf8");
+  return (raw ? JSON.parse(raw) : {}) as T;
+}
+
+export async function handleDealBrainRequest(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+): Promise<void> {
+  const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+  const pathname = url.pathname;
+
+  try {
+    // Hydrate from Supabase before serving API or share-target routes
+    if (pathname.startsWith("/api/") || pathname === "/share-target") {
+      await ensureHydratedFromSupabase();
+    }
+
+    if (req.method === "GET" && pathname === "/api/health") {
+      const sb = await checkSupabaseHealth();
+      return sendJson(res, 200, {
+        service: "Deal Brain",
+        version: "0.2.0-pilot",
+        runtime: isVercel ? "vercel-serverless" : "node-server",
+        storage: sb.configured ? "supabase" : "local-disk",
+        supabaseOk: sb.ok,
+        supabaseError: sb.error,
+        pinRequired: Boolean(accessPin),
+        authenticated: isRequestAuthenticated(req),
+        aiEngine: engine.getActiveAiMode(),
+        whatsappApiConfigured: getWhatsAppApiStatus().configured,
+        totalThreads: engine.getStateSummary().totalThreads,
+        totalMessages: engine.getStateSummary().totalMessages,
+      });
+    }
+
+    // Vercel Daily Morning Cron (0 3 * * * UTC = 08:30 AM IST)
+    if (req.method === "GET" && pathname === "/api/cron/morning-brief") {
+      const cronSecret = process.env.CRON_SECRET?.trim();
+      if (cronSecret) {
+        const auth = req.headers.authorization || "";
+        if (auth !== `Bearer ${cronSecret}`) {
+          return sendJson(res, 401, { error: "Unauthorized cron invocation" });
+        }
+      }
+      const actions = engine.getAgentActions();
+      const briefing = engine.getDailyBriefing();
+      return sendJson(res, 200, {
+        ok: true,
+        ranAtIso: new Date().toISOString(),
+        pendingAgentActions: actions.pendingCount,
+        hotBuyers: briefing.hotBuyers.length,
+        silenceAlerts: briefing.silenceAlerts.length,
+        topBuyer: briefing.hotBuyers[0]?.buyerName ?? null,
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/auth/login") {
+      const body = await readJsonBody<{ pin?: string }>(req);
+      if (!accessPin || body.pin === accessPin) {
+        const token = accessPin ? signPinCookie(accessPin) : "open";
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Set-Cookie": `db_auth=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`,
+        });
+        return res.end(JSON.stringify({ ok: true }));
+      }
+      return sendJson(res, 401, { error: "Galat PIN. Dubara try karein." });
+    }
+
+    if (req.method === "POST" && pathname === "/api/auth/logout") {
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Set-Cookie": "db_auth=; Path=/; HttpOnly; Max-Age=0",
+      });
+      return res.end(JSON.stringify({ ok: true }));
+    }
+
+    // Protect all private data routes when DEAL_BRAIN_PIN is configured (keep Meta Webhook & static PWA public)
+    const isPublicRoute =
+      pathname === "/" ||
+      pathname === "/index.html" ||
+      pathname === "/pro" ||
+      pathname === "/pro.html" ||
+      pathname === "/manifest.json" ||
+      pathname === "/sw.js" ||
+      pathname === "/icon.svg" ||
+      pathname === "/api/webhook/whatsapp";
+    if (!isPublicRoute && !isRequestAuthenticated(req)) {
+      return sendJson(res, 401, { error: "PIN required", pinRequired: true });
+    }
+
+    if (req.method === "GET" && pathname === "/api/briefing/today") {
+      return sendJson(res, 200, engine.getDailyBriefing());
+    }
+
+    if (req.method === "GET" && pathname === "/api/silence-alerts") {
+      const days = Number(url.searchParams.get("days") ?? 7);
+      return sendJson(res, 200, { alerts: engine.getSilenceAlerts(days) });
+    }
+
+    // ─── Agentic Mode: 1-Tap Proactive Actions ──────────────────────────────
+    if (req.method === "GET" && pathname === "/api/agent/actions") {
+      return sendJson(res, 200, engine.getAgentActions());
+    }
+
+    if (req.method === "POST" && pathname === "/api/agent/actions/approve") {
+      const body = await readJsonBody<{
+        actionId?: string;
+        threadId?: string;
+        type?: import("./types.ts").AgentActionType;
+        draftMessage?: string;
+      }>(req);
+      if (!body.actionId || !body.threadId || !body.type) {
+        return sendJson(res, 400, { error: "actionId, threadId, and type are required." });
+      }
+      const approval = engine.approveAgentAction({
+        actionId: body.actionId,
+        threadId: body.threadId,
+        type: body.type,
+        draftMessage: body.draftMessage,
+      });
+
+      // If WhatsApp Cloud API (whatapi.in / Meta) is configured, attempt direct send first
+      let apiSent = false;
+      let apiDetail: string | null = null;
+      if (body.type !== "AUTO_REMINDER" && getWhatsAppApiStatus().configured) {
+        const thread = engine.getStateSummary().threads.find((t) => t.threadId === body.threadId);
+        const text = body.draftMessage || thread?.signals.recommendedNextMessage || "";
+        if (thread?.phone && text) {
+          const sendRes = await sendWhatsAppTextMessage({ to: thread.phone, text });
+          apiSent = sendRes.sent;
+          apiDetail = sendRes.reason;
+        }
+      }
+
+      return sendJson(res, 200, {
+        ...approval,
+        apiSent,
+        apiDetail,
+        message: apiSent
+          ? `✅ WhatsApp Business API se direct bhej diya!`
+          : approval.message,
+      });
+    }
+
+    // ─── WhatsApp Cloud API (whatapi.in / Meta) Status & Direct Send Test ───
+    if (req.method === "GET" && pathname === "/api/whatsapp/status") {
+      return sendJson(res, 200, getWhatsAppApiStatus());
+    }
+
+    if (req.method === "POST" && pathname === "/api/whatsapp/send-test") {
+      const body = await readJsonBody<{ to?: string; text?: string }>(req);
+      if (!body.to?.trim() || !body.text?.trim()) {
+        return sendJson(res, 400, { error: "Phone number ('to') aur message ('text') zaroori hain." });
+      }
+      const result = await sendWhatsAppTextMessage({ to: body.to, text: body.text });
+      return sendJson(res, result.sent ? 200 : 502, result);
+    }
+
+    if (req.method === "POST" && pathname === "/api/agent/actions/dismiss") {
+      const body = await readJsonBody<{ actionId?: string }>(req);
+      if (!body.actionId) return sendJson(res, 400, { error: "actionId is required." });
+      return sendJson(res, 200, engine.dismissAgentAction(body.actionId));
+    }
+
+    // ─── Morning Auto-Import Agent (Folder Watcher + Scheduler) ─────────────
+    if (req.method === "GET" && pathname === "/api/agent/auto-import") {
+      return sendJson(res, 200, autoImportAgent.getStatus());
+    }
+
+    if (req.method === "POST" && pathname === "/api/agent/auto-import/settings") {
+      const body = await readJsonBody<{
+        enabled?: boolean;
+        watchFolder?: string;
+        scheduleTime?: string;
+      }>(req);
+      return sendJson(res, 200, autoImportAgent.updateSettings(body));
+    }
+
+    if (req.method === "POST" && pathname === "/api/agent/auto-import/run") {
+      const summary = await autoImportAgent.runNow("MANUAL");
+      return sendJson(res, 200, { summary, status: autoImportAgent.getStatus() });
+    }
+
+    if (req.method === "GET" && pathname === "/api/state") {
+      return sendJson(res, 200, {
+        ...engine.getStateSummary(),
+        callList: engine.getTopCallList(5),
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/settings") {
+      const body = await readJsonBody<{
+        brokerName?: string;
+        leadPulseWebhookUrl?: string;
+        whatsappVerifyToken?: string;
+        geminiApiKey?: string;
+        openaiApiKey?: string;
+      }>(req);
+      engine.updateSettings(body);
+      return sendJson(res, 200, { ok: true, aiEngine: engine.getActiveAiMode() });
+    }
+
+    // Official Meta WhatsApp Business Cloud API Webhook Verification (GET)
+    if (req.method === "GET" && pathname === "/api/webhook/whatsapp") {
+      const mode = url.searchParams.get("hub.mode");
+      const token = url.searchParams.get("hub.verify_token");
+      const challenge = url.searchParams.get("hub.challenge") ?? "";
+      if (mode === "subscribe" && token === engine.getWhatsAppVerifyToken()) {
+        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end(challenge);
+      }
+      return sendJson(res, 403, { error: "Invalid verify_token" });
+    }
+
+    // Official Meta WhatsApp Business Cloud API Live Incoming Message (POST)
+    if (req.method === "POST" && pathname === "/api/webhook/whatsapp") {
+      const body = await readJsonBody<unknown>(req);
+      const resSync = engine.ingestMetaWhatsAppWebhook(body);
+      return sendJson(res, 200, { ok: true, ...resSync });
+    }
+
+    // PWA Web Share Target: receives WhatsApp "Export Chat", Call Audio & Email directly from phone Share Sheet
+    if (req.method === "POST" && pathname === "/share-target") {
+      const rawBuf = await readRawBody(req);
+      const ct = req.headers["content-type"] ?? "";
+      let imported = 0;
+
+      if (ct.includes("multipart/form-data")) {
+        const parsed = parseMultipartFormData(rawBuf, ct);
+        const waInputs: Array<{ fileName: string; contentText?: string; zipBase64?: string }> = [];
+
+        for (const f of parsed.files) {
+          const lower = f.fileName.toLowerCase();
+          if (lower.endsWith(".eml")) {
+            const resEmail = engine.ingestEmail({
+              consentAccepted: true,
+              fileName: f.fileName,
+              rawEmlOrText: f.data.toString("utf8"),
+            });
+            imported += resEmail.importedMessages ?? 1;
+          } else if (/\.(mp3|wav|m4a|ogg|opus|webm)$/.test(lower)) {
+            const resCall = await engine.ingestCallRecording({
+              consentAccepted: true,
+              buyerName: parsed.fields.title?.trim() || inferBuyerNameFromAudioFile(f.fileName),
+              audioFileName: f.fileName,
+              audioBase64: f.data.toString("base64"),
+              mimeType: f.mimeType || "audio/mpeg",
+            });
+            imported += resCall.importedMessages ?? 1;
+          } else if (lower.endsWith(".zip")) {
+            waInputs.push({ fileName: f.fileName, zipBase64: f.data.toString("base64") });
+          } else {
+            waInputs.push({ fileName: f.fileName, contentText: f.data.toString("utf8") });
+          }
+        }
+
+        if (waInputs.length === 0 && parsed.files.length === 0 && parsed.fields.text) {
+          waInputs.push({ fileName: `${parsed.fields.title || "Shared Chat"}.txt`, contentText: parsed.fields.text });
+        }
+        if (waInputs.length > 0) {
+          const resIng = engine.ingestExports(waInputs, undefined, true, false);
+          imported += resIng.importedMessages;
+        }
+      }
+
+      res.writeHead(303, { Location: `/?shared=1&imported=${imported}` });
+      return res.end();
+    }
+
+    if (req.method === "POST" && pathname === "/api/ingest/sample") {
+      const body = await readJsonBody<{ consentAccepted?: boolean }>(req);
+      const result = await engine.loadSampleChats(Boolean(body.consentAccepted));
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === "POST" && pathname === "/api/ingest/call") {
+      const body = await readJsonBody<{
+        consentAccepted?: boolean;
+        buyerName?: string;
+        audioFileName?: string;
+        audioBase64?: string;
+        mimeType?: string;
+        transcriptText?: string;
+        callDateIso?: string;
+      }>(req);
+      const result = await engine.ingestCallRecording({
+        consentAccepted: Boolean(body.consentAccepted),
+        buyerName: body.buyerName ?? "Call Buyer",
+        audioFileName: body.audioFileName,
+        audioBase64: body.audioBase64,
+        mimeType: body.mimeType,
+        transcriptText: body.transcriptText,
+        callDateIso: body.callDateIso,
+      });
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === "POST" && pathname === "/api/ingest/email") {
+      const body = await readJsonBody<{
+        consentAccepted?: boolean;
+        fileName?: string;
+        rawEmlOrText?: string;
+        buyerNameOverride?: string;
+      }>(req);
+      const result = engine.ingestEmail({
+        consentAccepted: Boolean(body.consentAccepted),
+        fileName: body.fileName,
+        rawEmlOrText: body.rawEmlOrText ?? "",
+        buyerNameOverride: body.buyerNameOverride,
+      });
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === "POST" && pathname === "/api/ingest/upload") {
+      const body = await readJsonBody<{
+        consentAccepted?: boolean;
+        brokerName?: string;
+        replaceExisting?: boolean;
+        files?: Array<{
+          fileName: string;
+          contentText?: string;
+          zipBase64?: string;
+          buyerNameOverride?: string;
+        }>;
+      }>(req);
+      const result = engine.ingestExports(
+        body.files ?? [],
+        body.brokerName,
+        Boolean(body.consentAccepted),
+        Boolean(body.replaceExisting),
+      );
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === "PATCH" && pathname.startsWith("/api/threads/") && pathname.endsWith("/phone")) {
+      const threadId = pathname.split("/")[3];
+      const body = await readJsonBody<{ phone?: string }>(req);
+      if (!body.phone?.trim()) return sendJson(res, 400, { error: "phone is required." });
+      const thread = engine.updateThreadPhone(threadId, body.phone);
+      return sendJson(res, 200, { thread });
+    }
+
+    if (req.method === "GET" && pathname.startsWith("/api/threads/") && pathname.endsWith("/messages")) {
+      const threadId = pathname.split("/")[3];
+      return sendJson(res, 200, { messages: engine.getThreadMessages(threadId) });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/threads/") && pathname.endsWith("/sync-leadpulse")) {
+      const threadId = pathname.split("/")[3];
+      const result = await engine.syncThreadToLeadPulse(threadId);
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === "POST" && pathname === "/api/ask") {
+      const body = await readJsonBody<{ question?: string }>(req);
+      if (!body.question?.trim()) {
+        return sendJson(res, 400, { error: "Question is required." });
+      }
+      const answer = await engine.answerHinglishQuestion(body.question);
+      return sendJson(res, 200, answer);
+    }
+
+    if (req.method === "POST" && pathname === "/api/voice-visit/parse") {
+      const body = await readJsonBody<{ transcript?: string }>(req);
+      if (!body.transcript?.trim()) {
+        return sendJson(res, 400, { error: "Voice transcript is required." });
+      }
+      const draft = engine.parseVoiceVisitNote(body.transcript);
+      return sendJson(res, 200, draft);
+    }
+
+    if (req.method === "POST" && pathname === "/api/voice-visit/confirm") {
+      const body = await readJsonBody<VoiceVisitDraft>(req);
+      const saved = engine.confirmVoiceVisit(body);
+      return sendJson(res, 200, saved);
+    }
+
+    if (req.method === "POST" && pathname === "/api/video-report/analyze") {
+      const body = await readJsonBody<{
+        propertyTitle?: string;
+        locality?: string;
+        bhk?: number;
+        askingPriceLakhs?: number;
+        brokerNotes?: string;
+        frames?: Array<{ index: number; timestampLabel: string; jpegBase64: string }>;
+      }>(req);
+      const report = await engine.analyzeVideoWalkthrough({
+        propertyTitle: body.propertyTitle,
+        locality: body.locality,
+        bhk: body.bhk,
+        askingPriceLakhs: body.askingPriceLakhs,
+        brokerNotes: body.brokerNotes,
+        frames: body.frames ?? [],
+      });
+      return sendJson(res, 200, report);
+    }
+
+    if (req.method === "POST" && pathname === "/api/video-report/add-inventory") {
+      const body = await readJsonBody<{
+        title: string;
+        locality: string;
+        bhk: number;
+        priceLakhs: number;
+        highlights: string;
+      }>(req);
+      const item = engine.addPropertyToInventory(body);
+      return sendJson(res, 200, { item });
+    }
+
+    if (req.method === "DELETE" && pathname.startsWith("/api/inventory/")) {
+      const id = pathname.split("/")[3];
+      const deleted = engine.deleteInventoryItem(id);
+      return sendJson(res, deleted ? 200 : 404, { deleted });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/reminders/") && pathname.endsWith("/toggle")) {
+      const id = pathname.split("/")[3];
+      const reminder = engine.toggleReminderStatus(id);
+      return sendJson(res, 200, { reminder });
+    }
+
+    if (req.method === "POST" && pathname === "/api/reminders/auto") {
+      const body = await readJsonBody<{
+        threadId?: string;
+        triggerType?: "CALL" | "VISIT" | "MANUAL";
+        dueDateLabel?: string;
+        customNote?: string;
+      }>(req);
+      if (!body.threadId) return sendJson(res, 400, { error: "threadId is required." });
+      const reminder = engine.createAutoReminder({
+        threadId: body.threadId,
+        triggerType: body.triggerType ?? "MANUAL",
+        dueDateLabel: body.dueDateLabel,
+        customNote: body.customNote,
+      });
+      return sendJson(res, 200, { reminder });
+    }
+
+    if (req.method === "POST" && pathname === "/api/data/clear") {
+      engine.clearAllCustomerData();
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // ─── Commission Tracker routes ───────────────────────────────────────────
+    if (req.method === "GET" && pathname === "/api/deals") {
+      return sendJson(res, 200, engine.getCommissionSummary());
+    }
+
+    if (req.method === "POST" && pathname === "/api/deals") {
+      const body = await readJsonBody<{
+        buyerName?: string;
+        threadId?: string;
+        propertyTitle?: string;
+        locality?: string;
+        bhk?: number;
+        salePriceLakhs?: number;
+        agreedCommissionPct?: number;
+        builderOfferedCommissionPct?: number;
+        status?: string;
+        notes?: string;
+      }>(req);
+      if (!body.buyerName?.trim())       return sendJson(res, 400, { error: "buyerName is required." });
+      if (!body.propertyTitle?.trim())   return sendJson(res, 400, { error: "propertyTitle is required." });
+      if (!body.salePriceLakhs)          return sendJson(res, 400, { error: "salePriceLakhs is required." });
+      if (!body.agreedCommissionPct)     return sendJson(res, 400, { error: "agreedCommissionPct is required." });
+      const deal = engine.logDeal({
+        buyerName: body.buyerName,
+        threadId: body.threadId,
+        propertyTitle: body.propertyTitle,
+        locality: body.locality ?? "",
+        bhk: body.bhk,
+        salePriceLakhs: body.salePriceLakhs,
+        agreedCommissionPct: body.agreedCommissionPct,
+        builderOfferedCommissionPct: body.builderOfferedCommissionPct ?? body.agreedCommissionPct,
+        status: (body.status as import("./types.ts").DealStatus) ?? "NEGOTIATING",
+        notes: body.notes,
+      });
+      return sendJson(res, 200, { deal });
+    }
+
+    if (req.method === "PATCH" && pathname.startsWith("/api/deals/") && pathname.endsWith("/status")) {
+      const dealId = pathname.split("/")[3];
+      const body = await readJsonBody<{ status?: string }>(req);
+      if (!body.status) return sendJson(res, 400, { error: "status is required." });
+      const deal = engine.updateDealStatus(dealId, body.status as import("./types.ts").DealStatus);
+      return sendJson(res, 200, { deal });
+    }
+
+    if (req.method === "DELETE" && pathname.startsWith("/api/deals/")) {
+      const dealId = pathname.split("/")[3];
+      const deleted = engine.deleteDeal(dealId);
+      return sendJson(res, deleted ? 200 : 404, { deleted });
+    }
+
+    // ─── Ecosystem: Push buyer to BuilderPulse ──────────────────────────────
+    if (req.method === "POST" && pathname.startsWith("/api/threads/") && pathname.endsWith("/push-to-builder")) {
+      const threadId = pathname.split("/")[3];
+      const body = await readJsonBody<{
+        builderPulseUrl?: string;
+        propertyTitle?: string;
+        execName?: string;
+      }>(req);
+      const result = await engine.pushToBuilderPulse(threadId, body);
+      return sendJson(res, result.ok ? 200 : 502, result);
+    }
+
+    // ─── Ecosystem: Receive booking confirmation from BuilderPulse ──────────
+    if (req.method === "POST" && pathname === "/api/ecosystem/booking-confirmed") {
+      const body = await readJsonBody<{
+        threadId?: string;
+        buyerName?: string;
+        propertyTitle?: string;
+        salePriceLakhs?: number;
+        agreedCommissionPct?: number;
+        builderOfferedCommissionPct?: number;
+      }>(req);
+      if (!body.threadId && !body.buyerName) {
+        return sendJson(res, 400, { error: "threadId or buyerName required." });
+      }
+      // Auto-log commission deal
+      if (body.salePriceLakhs && body.agreedCommissionPct) {
+        const deal = engine.logDeal({
+          buyerName: body.buyerName ?? "Buyer",
+          threadId: body.threadId,
+          propertyTitle: body.propertyTitle ?? "Builder Property",
+          locality: "",
+          salePriceLakhs: body.salePriceLakhs,
+          agreedCommissionPct: body.agreedCommissionPct,
+          builderOfferedCommissionPct: body.builderOfferedCommissionPct ?? body.agreedCommissionPct,
+          status: "REGISTERED",
+          notes: "Auto-logged via BuilderPulse ecosystem bridge",
+        });
+        return sendJson(res, 200, { ok: true, deal, message: "Commission deal auto-logged!" });
+      }
+      return sendJson(res, 200, { ok: true, message: "Booking confirmed received." });
+    }
+
+    if (req.method === "POST" && pathname === "/api/pitch/generate") {
+      const body = await readJsonBody<{
+        threadId?: string;
+        propertyId?: string;
+        visitSlot?: string;
+      }>(req);
+      if (!body.threadId) {
+        return sendJson(res, 400, { error: "threadId is required." });
+      }
+      const pitch = await engine.generatePersonalizedBuyerScript(
+        body.threadId,
+        body.propertyId,
+        body.visitSlot?.trim() || "kal shaam 5 baje",
+      );
+      return sendJson(res, 200, pitch);
+    }
+
+    if (req.method === "POST" && pathname === "/api/roleplay/start") {
+      const body = await readJsonBody<{
+        repName?: string;
+        personaId?: ToughPersonaId;
+        propertyId?: string;
+        threadId?: string;
+      }>(req);
+      const session = engine.startRolePlay(body);
+      return sendJson(res, 200, { session });
+    }
+
+    if (req.method === "POST" && pathname === "/api/roleplay/turn") {
+      const body = await readJsonBody<{ sessionId?: string; message?: string }>(req);
+      if (!body.sessionId || !body.message?.trim()) {
+        return sendJson(res, 400, { error: "sessionId and message are required." });
+      }
+      const result = await engine.submitRolePlayTurn(body.sessionId, body.message);
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === "POST" && pathname === "/api/roleplay/evaluate") {
+      const body = await readJsonBody<{ sessionId?: string }>(req);
+      if (!body.sessionId) {
+        return sendJson(res, 400, { error: "sessionId is required." });
+      }
+      const result = engine.finishRolePlay(body.sessionId);
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === "POST" && pathname === "/api/staging/generate") {
+      const body = await readJsonBody<{
+        roomType?: string;
+        style?: StagingStyle;
+        propertyTitle?: string;
+        imageBase64?: string;
+        mimeType?: string;
+      }>(req);
+      const result = await engine.stageEmptyRoom(body);
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === "GET" && pathname === "/manifest.json") {
+      res.writeHead(200, { "Content-Type": "application/manifest+json; charset=utf-8" });
+      return res.end(fs.readFileSync(path.join(publicDir, "manifest.json"), "utf8"));
+    }
+
+    if (req.method === "GET" && pathname === "/sw.js") {
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8" });
+      return res.end(fs.readFileSync(path.join(publicDir, "sw.js"), "utf8"));
+    }
+
+    if (req.method === "GET" && pathname === "/icon.svg") {
+      res.writeHead(200, { "Content-Type": "image/svg+xml; charset=utf-8" });
+      return res.end(fs.readFileSync(path.join(publicDir, "icon.svg"), "utf8"));
+    }
+
+    // Serve Full Pro Dashboard UI
+    if (req.method === "GET" && (pathname === "/pro" || pathname === "/pro.html")) {
+      const proPath = path.join(publicDir, "pro.html");
+      const html = fs.readFileSync(proPath, "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(html);
+    }
+
+    // Serve Simple Common-User UI
+    if (req.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
+      const htmlPath = path.join(publicDir, "index.html");
+      const html = fs.readFileSync(htmlPath, "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(html);
+    }
+
+    return sendJson(res, 404, { error: "Not found" });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return sendJson(res, 400, { error: message });
+  } finally {
+    await flushSupabaseIfDirty();
+  }
+}

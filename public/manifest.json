@@ -1,0 +1,70 @@
+{
+  "name": "DealBrain — Broker ki WhatsApp Yaaddasht",
+  "short_name": "DealBrain",
+  "description": "WhatsApp, Call Recording aur Email ko milakar buyer memory, call list aur 1-tap AI reminders.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fa",
+  "theme_color": "#008069",
+  "orientation": "portrait-primary",
+  "categories": ["business", "productivity"],
+  "lang": "hi-IN",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Yaad Karo",
+      "short_name": "Search",
+      "url": "/?view=ask",
+      "description": "Purani buyer baat turant khojo"
+    },
+    {
+      "name": "Aaj Ki Call List",
+      "short_name": "Calls",
+      "url": "/?view=calls",
+      "description": "Aaj kis HOT buyer ko call karna hai"
+    },
+    {
+      "name": "Visit Note",
+      "short_name": "Note",
+      "url": "/?view=visit",
+      "description": "Bolkar reminder save karo"
+    }
+  ],
+  "share_target": {
+    "action": "/share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "files": [
+        {
+          "name": "chats",
+          "accept": [
+            ".txt",
+            ".zip",
+            ".eml",
+            ".mp3",
+            ".wav",
+            ".m4a",
+            ".ogg",
+            ".opus",
+            ".webm",
+            "text/plain",
+            "message/rfc822",
+            "application/zip",
+            "application/x-zip-compressed",
+            "audio/*"
+          ]
+        }
+      ]
+    }
+  }
+}
