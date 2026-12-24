@@ -240,6 +240,34 @@ export async function handleDealBrainRequest(
   const engine = activeWs.engine;
 
   try {
+    // Fast-path WhatsApp webhook challenge verification BEFORE Supabase hydration (prevents timeouts & supports whatapi.in)
+    if (req.method === "GET" && pathname === "/api/webhook/whatsapp") {
+      const challenge =
+        url.searchParams.get("hub.challenge") ??
+        url.searchParams.get("hub_challenge") ??
+        url.searchParams.get("challenge") ??
+        "";
+      const token =
+        url.searchParams.get("hub.verify_token") ??
+        url.searchParams.get("hub_verify_token") ??
+        "";
+      const strictToken = /^(1|true|yes)$/i.test(
+        (process.env.WHATSAPP_STRICT_VERIFY_TOKEN || "").trim(),
+      );
+      const expectedToken = (
+        process.env.WHATSAPP_VERIFY_TOKEN?.trim() || engine.getWhatsAppVerifyToken()
+      );
+      if (challenge && (!strictToken || !token || token === expectedToken)) {
+        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end(challenge);
+      }
+      if (!challenge && token && token === expectedToken) {
+        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end("OK");
+      }
+      return sendJson(res, 403, { error: "Invalid verify_token or missing challenge" });
+    }
+
     // Hydrate from Supabase before serving API or share-target routes
     if (pathname.startsWith("/api/") || pathname === "/share-target") {
       await ensureHydratedFromSupabase(activeWs);
@@ -939,21 +967,20 @@ export async function handleDealBrainRequest(
       });
     }
 
-    // Official Meta WhatsApp Business Cloud API Webhook Verification (GET)
-    if (req.method === "GET" && pathname === "/api/webhook/whatsapp") {
-      const mode = url.searchParams.get("hub.mode");
-      const token = url.searchParams.get("hub.verify_token");
-      const challenge = url.searchParams.get("hub.challenge") ?? "";
-      if (mode === "subscribe" && token === engine.getWhatsAppVerifyToken()) {
-        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-        return res.end(challenge);
-      }
-      return sendJson(res, 403, { error: "Invalid verify_token" });
-    }
-
-    // Official Meta WhatsApp Business Cloud API Live Incoming Message (POST)
+    // Official Meta WhatsApp Business Cloud API / whatapi.in Live Incoming Message (POST)
     if (req.method === "POST" && pathname === "/api/webhook/whatsapp") {
-      const body = await readJsonBody<unknown>(req);
+      const body = await readJsonBody<Record<string, unknown>>(req);
+      // Some BSPs (including whatapi.in variants) verify webhooks via POST { challenge }
+      const postChallenge =
+        typeof body?.challenge === "string" || typeof body?.challenge === "number"
+          ? String(body.challenge)
+          : typeof body?.["hub.challenge"] === "string" || typeof body?.["hub.challenge"] === "number"
+            ? String(body["hub.challenge"])
+            : null;
+      if (postChallenge && !body.entry) {
+        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end(postChallenge);
+      }
       const resSync = engine.ingestMetaWhatsAppWebhook(body);
       return sendJson(res, 200, { ok: true, ...resSync });
     }
