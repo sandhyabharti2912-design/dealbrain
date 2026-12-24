@@ -1376,14 +1376,19 @@
     </div>
   </div>
 
-  <!-- Full Conversation Timeline Modal -->
+  <!-- Full Conversation & AI Intelligence Modal -->
   <div class="modal-bg" id="timelineModal" onclick="if(event.target===this) closeModal('timelineModal')">
-    <div class="modal-card">
+    <div class="modal-card" style="max-width:620px;">
       <div class="modal-head">
-        <h3 id="tlTitle">Poori Baatcheet</h3>
+        <h3 id="tlTitle">AI Intelligence &amp; Chat</h3>
         <button class="btn btn-ghost btn-sm" onclick="closeModal('timelineModal')">✕</button>
       </div>
-      <div id="tlBody" style="max-height:58vh; overflow-y:auto;"></div>
+      <div class="upload-tabs" style="grid-template-columns:1fr 1fr;">
+        <button class="u-tab active" id="tltab-ai" onclick="switchTlTab('ai')">🧠 AI Intelligence</button>
+        <button class="u-tab" id="tltab-msgs" onclick="switchTlTab('msgs')">💬 All Messages</button>
+      </div>
+      <div id="tlAiBody" style="max-height:58vh; overflow-y:auto; display:grid; gap:12px;"></div>
+      <div id="tlBody" style="max-height:58vh; overflow-y:auto; display:none;"></div>
     </div>
   </div>
 
@@ -2194,28 +2199,92 @@
       }
     }
 
-    // ── Timeline Modal ──────────────────────────────────────────────────
+    // ── Timeline & AI Intelligence Modal ────────────────────────────────
+    function switchTlTab(tab) {
+      document.getElementById('tltab-ai').classList.toggle('active', tab === 'ai');
+      document.getElementById('tltab-msgs').classList.toggle('active', tab === 'msgs');
+      document.getElementById('tlAiBody').style.display = tab === 'ai' ? 'grid' : 'none';
+      document.getElementById('tlBody').style.display = tab === 'msgs' ? 'block' : 'none';
+    }
+
     async function openTimeline(threadId, buyerName) {
-      document.getElementById('tlTitle').textContent = `${buyerName} — Poori Baatcheet`;
+      document.getElementById('tlTitle').textContent = `${buyerName} — Intelligence`;
+      document.getElementById('tltab-msgs').textContent = '💬 All Messages';
+      document.getElementById('tlAiBody').innerHTML = `<div class="muted" style="padding:18px; text-align:center;">🧠 Poori chat padh kar AI intelligence nikaal rahe hain...</div>`;
       document.getElementById('tlBody').innerHTML = `<p class="muted">Messages load ho rahe hain...</p>`;
+      switchTlTab('ai');
       openModal('timelineModal');
 
-      const res = await fetch(`/api/threads/${threadId}/messages`);
-      const data = await res.json();
-      const msgs = data.messages || [];
-      if (!msgs.length) {
-        document.getElementById('tlBody').innerHTML = `<p class="muted">Koi message nahi mila.</p>`;
+      const [intelRes, msgRes] = await Promise.all([
+        fetch(`/api/threads/${threadId}/intelligence`, { method: 'POST' }),
+        fetch(`/api/threads/${threadId}/messages`),
+      ]);
+
+      // Render Messages tab
+      const msgData = await msgRes.json();
+      const msgs = msgData.messages || [];
+      document.getElementById('tltab-msgs').textContent = `💬 All Messages (${msgs.length})`;
+      document.getElementById('tlBody').innerHTML = msgs.length
+        ? msgs.map(m => `
+          <div class="tl-msg ${m.isBroker ? 'tl-broker' : 'tl-buyer'}">
+            <div class="tl-meta">
+              <span>${CHANNEL_LABEL[m.channel] || m.channel} • ${esc(m.sender)}</span>
+              <span>${esc(m.displayTime)}</span>
+            </div>
+            <div>${esc(m.maskedText || m.rawText)}</div>
+          </div>`).join('')
+        : `<p class="muted">Koi message nahi mila.</p>`;
+
+      // Render AI Intelligence tab
+      if (!intelRes.ok) {
+        document.getElementById('tlAiBody').innerHTML = `<p class="muted">Intelligence load nahi hui — Messages tab dekhein.</p>`;
         return;
       }
+      const b = await intelRes.json();
+      const st = b.stats || {};
+      const digits = String(b.phone || '').replace(/\D/g, '');
+      const waHref = `https://wa.me/${digits}?text=${encodeURIComponent(b.suggestedReply || '')}`;
 
-      document.getElementById('tlBody').innerHTML = msgs.map(m => `
-        <div class="tl-msg ${m.isBroker ? 'tl-broker' : 'tl-buyer'}">
-          <div class="tl-meta">
-            <span>${CHANNEL_LABEL[m.channel] || m.channel} • ${esc(m.sender)}</span>
-            <span>${esc(m.displayTime)}</span>
+      document.getElementById('tlAiBody').innerHTML = `
+        <div style="background:var(--brand-soft); border:1px solid var(--brand-border); border-radius:12px; padding:13px 14px;">
+          <div class="row" style="margin-bottom:6px;">
+            <span class="agent-badge" style="background:#fff; color:var(--brand-hover); border-color:var(--brand-border);">${esc(b.conversationType || 'Chat Summary')}</span>
+            <span class="muted" style="font-size:11px; font-weight:600;">Engine: ${esc(b.engineUsed)}</span>
           </div>
-          <div>${esc(m.maskedText || m.rawText)}</div>
-        </div>`).join('');
+          <div style="font-size:14px; line-height:1.55; color:#064e3b; font-weight:500;">${esc(b.summary)}</div>
+        </div>
+
+        <div class="profile-stats" style="margin-top:0;">
+          <div class="pstat"><div class="pstat-val">${st.totalMessages ?? 0}</div><div class="pstat-lbl">Total Msgs</div></div>
+          <div class="pstat"><div class="pstat-val">${st.activeDays ?? 0}</div><div class="pstat-lbl">Active Days</div></div>
+          <div class="pstat"><div class="pstat-val">${st.fromBuyer ?? 0} / ${st.fromYou ?? 0}</div><div class="pstat-lbl">Unke / Aapke</div></div>
+        </div>
+
+        ${b.keyPoints?.length ? `
+          <div style="border:1px solid var(--border); border-radius:12px; padding:12px 14px;">
+            <div style="font-size:12px; font-weight:700; color:var(--text); margin-bottom:6px;">✨ Key Points</div>
+            <ul style="padding-left:18px; display:grid; gap:5px; font-size:13px; color:var(--text-2);">
+              ${b.keyPoints.map(k => `<li>${esc(k)}</li>`).join('')}
+            </ul>
+          </div>` : ''}
+
+        ${b.pendingCommitments?.length ? `
+          <div style="background:var(--warm-soft); border:1px solid var(--warm-border); border-radius:12px; padding:12px 14px;">
+            <div style="font-size:12px; font-weight:700; color:var(--warm); margin-bottom:6px;">⏳ Pending Commitments / Deadlines</div>
+            <ul style="padding-left:18px; display:grid; gap:5px; font-size:12.5px; color:#78350f;">
+              ${b.pendingCommitments.map(k => `<li>${esc(k)}</li>`).join('')}
+            </ul>
+          </div>` : ''}
+
+        <div style="border:1px solid var(--brand-border); background:#fff; border-radius:12px; padding:12px 14px; display:grid; gap:8px;">
+          <div style="font-size:12px; font-weight:700; color:var(--brand);">🎯 Next Best Action</div>
+          <div style="font-size:13.5px; color:var(--text); font-weight:600;">${esc(b.nextBestAction)}</div>
+          ${b.suggestedReply ? `<div class="agent-draft">"${esc(b.suggestedReply)}"</div>` : ''}
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="${waHref}" target="_blank" class="btn btn-primary btn-sm">💬 Send This Reply</a>
+            <button class="btn btn-sm" onclick="navigator.clipboard?.writeText(${JSON.stringify(b.suggestedReply || '')}); showToast('Reply copied! ✅');">Copy Reply</button>
+          </div>
+        </div>`;
     }
 
     // ── Voice Mic Helper ────────────────────────────────────────────────

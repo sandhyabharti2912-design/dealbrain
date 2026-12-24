@@ -547,6 +547,16 @@ export async function handleDealBrainRequest(
       return sendJson(res, 200, { messages: engine.getThreadMessages(threadId) });
     }
 
+    if (
+      (req.method === "GET" || req.method === "POST") &&
+      pathname.startsWith("/api/threads/") &&
+      pathname.endsWith("/intelligence")
+    ) {
+      const threadId = pathname.split("/")[3];
+      const brief = await engine.analyzeThreadIntelligence(threadId);
+      return sendJson(res, 200, brief);
+    }
+
     if (req.method === "POST" && pathname.startsWith("/api/threads/") && pathname.endsWith("/sync-leadpulse")) {
       const threadId = pathname.split("/")[3];
       const result = await engine.syncThreadToLeadPulse(threadId);

@@ -39,6 +39,7 @@ import { extractTxtFilesFromZip, parseWhatsAppTxt } from "./whatsapp-parser.ts";
 export interface LlmConfig {
   geminiApiKey?: string;
   openaiApiKey?: string;
+  groqApiKey?: string;
   geminiModel?: string;
 }
 
@@ -78,6 +79,7 @@ export class DealBrainEngine {
     this.llmConfig = llmConfig ?? {
       geminiApiKey: process.env.GEMINI_API_KEY?.trim(),
       openaiApiKey: process.env.OPENAI_API_KEY?.trim(),
+      groqApiKey: process.env.GROQ_API_KEY?.trim(),
       geminiModel: process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
     };
     this.data = this.loadFromDisk();
@@ -139,6 +141,255 @@ export class DealBrainEngine {
       this.llmConfig.openaiApiKey = opts.openaiApiKey.trim() || undefined;
     }
     this.saveToDisk();
+  }
+
+  // ─── Deep Thread Intelligence (Full Chat AI Summary: Groq / Gemini / OpenAI / Local) ─
+
+  public async analyzeThreadIntelligence(threadId: string) {
+    const thread = this.data.threads.find((t) => t.threadId === threadId);
+    if (!thread) throw new Error(`Thread ${threadId} not found.`);
+
+    const msgs = this.getThreadMessages(threadId);
+    const totalMessages = msgs.length;
+    const fromBuyer = msgs.filter((m) => !m.isBroker).length;
+    const fromYou = msgs.filter((m) => m.isBroker).length;
+    const firstDate = msgs[0]?.displayTime ?? "";
+    const lastDate = msgs[msgs.length - 1]?.displayTime ?? "";
+    const uniqueDays = new Set(msgs.map((m) => m.sentAtIso.slice(0, 10))).size;
+
+    // Smart top keywords (Hindi/Hinglish/English stopword filter)
+    const stopWords = new Set([
+      "hai","haan","nahi","nhi","kya","aur","the","and","for","with","you","that","this","from","have","will",
+      "are","was","were","your","mera","meri","mere","aap","main","mein","hoon","kar","karo","karna","kaise",
+      "kab","kaha","bhai","ji","sir","ok","okay","yes","no","please","pls","thanks","thank","bhi","par","per",
+      "toh","se","ke","ka","ki","ko","mein","ne","ho","tha","thi","gaya","gayi","raha","rahi","abhi","baad",
+      "time","call","message","media","omitted","http","https","com","www","send","bhej","do","de","lo","le",
+      "ek","do","teen","woh","yeh","us","is","in","on","at","to","of","it","me","my","we","us","be","is","not",
+      "can","will","all","but","did","got","let","now","one","out","see","too","any","day","get","has","him",
+      "his","how","man","new","old","our","own","say","she","two","way","who","also","been","just","like",
+      "more","some","than","then","they","very","what","when","would","about","after","could","other","there",
+      "their","these","those","which","while","should","good","morning","evening","night","hello","hi","hey",
+      "done","sure","great","right","fine","hmm","hm","achha","accha","thik","theek","hoga","hogi","honge",
+    ]);
+    const freq = new Map<string, number>();
+    for (const m of msgs) {
+      const words = (m.maskedText || m.rawText || "").toLowerCase().match(/[a-z\u0900-\u097f]{3,}/g) ?? [];
+      for (const w of words) {
+        if (stopWords.has(w) || /^\d+$/.test(w)) continue;
+        freq.set(w, (freq.get(w) ?? 0) + 1);
+      }
+    }
+    const topKeywords = [...freq.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([w]) => w);
+
+    const openQuestions = msgs
+      .filter((m) => !m.isBroker && (m.maskedText || "").includes("?"))
+      .slice(-4)
+      .map((m) => `${m.displayTime}: ${(m.maskedText || m.rawText).slice(0, 140)}`);
+
+    const commitmentRe = /\b(token|cheque|check|visit|saturday|sunday|kal|parso|final|confirm|parking|loan|agreement|registry|bhej|send|share|call|meeting|schedule|book|payment|price|budget|ready)\b/i;
+    const pendingCommitments = msgs
+      .filter((m) => commitmentRe.test(m.maskedText || m.rawText))
+      .slice(-5)
+      .map((m) => `${m.sender} (${m.displayTime}): ${(m.maskedText || m.rawText).slice(0, 140)}`);
+
+    const stats = {
+      totalMessages,
+      fromBuyer,
+      fromYou,
+      activeDays: uniqueDays,
+      firstDate,
+      lastDate,
+      topKeywords,
+    };
+
+    // Sample up to ~70 representative messages (first 10 + commitment hits + latest 50)
+    const sampledIds = new Set<string>();
+    const sampled: WhatsAppMessage[] = [];
+    const addSample = (m: WhatsAppMessage) => {
+      if (sampledIds.has(m.id) || sampled.length >= 75) return;
+      sampledIds.add(m.id);
+      sampled.push(m);
+    };
+    msgs.slice(0, 10).forEach(addSample);
+    msgs.filter((m) => commitmentRe.test(m.maskedText || "")).slice(-15).forEach(addSample);
+    msgs.slice(-50).forEach(addSample);
+    sampled.sort((a, b) => new Date(a.sentAtIso).getTime() - new Date(b.sentAtIso).getTime());
+
+    const transcriptText = sampled
+      .map((m) => `[${m.displayTime} | ${m.channel}] ${m.sender}: ${(m.maskedText || m.rawText).slice(0, 260)}`)
+      .join("\n");
+
+    const prompt = [
+      `Analyze this COMPLETE conversation between the user and "${thread.buyerName}" (${totalMessages} total messages over ${uniqueDays} active days).`,
+      "Write crisp, practical Hinglish (Roman Hindi + English). Strictly use ONLY facts present in the messages — NEVER invent numbers or promises.",
+      "Return ONLY valid JSON with this exact structure:",
+      `{
+  "conversationType": "e.g. Real Estate Buyer | Project / Work Partner | Client | Personal | Vendor",
+  "summary": "2-3 clear Hinglish sentences summarizing what the entire conversation is about and the latest status.",
+  "keyPoints": ["3 to 5 crisp bullet facts from the chat"],
+  "pendingCommitments": ["unanswered asks, promises, or next deadlines (empty array if none)"],
+  "nextBestAction": "1 specific, actionable next step the user should take right now.",
+  "suggestedReply": "1 short, natural Hinglish WhatsApp message ready to send."
+}`,
+      `Messages:\n${transcriptText}`,
+    ].join("\n\n");
+
+    type LlmBrief = {
+      conversationType?: string;
+      summary?: string;
+      keyPoints?: string[];
+      pendingCommitments?: string[];
+      nextBestAction?: string;
+      suggestedReply?: string;
+    };
+
+    let parsed: LlmBrief | null = null;
+    let engineUsed: "GROQ" | "GEMINI" | "OPENAI" | "LOCAL_SMART" = "LOCAL_SMART";
+
+    const tryParseJson = (raw?: string | null): LlmBrief | null => {
+      if (!raw) return null;
+      try {
+        const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+        return JSON.parse(cleaned) as LlmBrief;
+      } catch {
+        return null;
+      }
+    };
+
+    // 1. Groq (Llama 3.3 70B — super fast & accurate on Hinglish!)
+    if (!parsed && this.llmConfig.groqApiKey) {
+      try {
+        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${this.llmConfig.groqApiKey}`,
+          },
+          body: JSON.stringify({
+            model: "llama-3.3-70b-versatile",
+            temperature: 0.2,
+            response_format: { type: "json_object" },
+            messages: [{ role: "user", content: prompt }],
+          }),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+          const p = tryParseJson(json.choices?.[0]?.message?.content);
+          if (p?.summary) {
+            parsed = p;
+            engineUsed = "GROQ";
+          }
+        }
+      } catch {
+        // Fall through
+      }
+    }
+
+    // 2. Gemini
+    if (!parsed && this.llmConfig.geminiApiKey) {
+      try {
+        const model = this.llmConfig.geminiModel || "gemini-2.5-flash";
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(this.llmConfig.geminiApiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+            }),
+          },
+        );
+        if (res.ok) {
+          const json = (await res.json()) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          };
+          const p = tryParseJson(json.candidates?.[0]?.content?.parts?.[0]?.text);
+          if (p?.summary) {
+            parsed = p;
+            engineUsed = "GEMINI";
+          }
+        }
+      } catch {
+        // Fall through
+      }
+    }
+
+    // 3. OpenAI
+    if (!parsed && this.llmConfig.openaiApiKey) {
+      try {
+        const res = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${this.llmConfig.openaiApiKey}`,
+          },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            temperature: 0.2,
+            response_format: { type: "json_object" },
+            messages: [{ role: "user", content: prompt }],
+          }),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+          const p = tryParseJson(json.choices?.[0]?.message?.content);
+          if (p?.summary) {
+            parsed = p;
+            engineUsed = "OPENAI";
+          }
+        }
+      } catch {
+        // Fall through
+      }
+    }
+
+    // 4. Smart Local Fallback
+    if (!parsed) {
+      const lastMsg = msgs[msgs.length - 1];
+      return {
+        threadId,
+        buyerName: thread.buyerName,
+        phone: thread.phone,
+        engineUsed: "LOCAL_SMART" as const,
+        conversationType: thread.bhk ? "Property Conversation" : "Active Chat",
+        summary: `${thread.buyerName} ke saath ${uniqueDays} active dinon mein total ${totalMessages} messages hue hain (${fromBuyer} unke, ${fromYou} aapke). Main topics: ${topKeywords.slice(0, 4).join(", ") || "general discussion"}. Latest message (${lastMsg?.displayTime ?? "recent"}): "${(lastMsg?.maskedText || lastMsg?.rawText || "").slice(0, 140)}"`,
+        keyPoints: [
+          `Total ${totalMessages} messages (${fromBuyer} ${thread.buyerName} se, ${fromYou} aapki taraf se)`,
+          `Active period: ${firstDate} → ${lastDate} (${uniqueDays} din)`,
+          topKeywords.length ? `Sabse zyada discuss hue topics: ${topKeywords.join(", ")}` : "Normal conversation thread",
+          thread.localities.length ? `Mentioned locations: ${thread.localities.join(", ")}` : "Location clear nahi hai",
+        ],
+        pendingCommitments: pendingCommitments.length ? pendingCommitments : openQuestions.slice(0, 3),
+        openQuestions,
+        nextBestAction:
+          thread.signals.unfinishedPromise
+            ? `Pending baat close karo: "${thread.signals.unfinishedPromise.slice(0, 120)}"`
+            : `Latest message ka quick follow-up bhej kar next step confirm karo.`,
+        suggestedReply: thread.signals.recommendedNextMessage,
+        stats,
+      };
+    }
+
+    return {
+      threadId,
+      buyerName: thread.buyerName,
+      phone: thread.phone,
+      engineUsed,
+      conversationType: parsed.conversationType || "Active Chat",
+      summary: parsed.summary || "",
+      keyPoints: Array.isArray(parsed.keyPoints) ? parsed.keyPoints.slice(0, 6) : [],
+      pendingCommitments: Array.isArray(parsed.pendingCommitments)
+        ? parsed.pendingCommitments.slice(0, 6)
+        : pendingCommitments.slice(0, 4),
+      openQuestions,
+      nextBestAction: parsed.nextBestAction || "Follow up with a crisp next step.",
+      suggestedReply: parsed.suggestedReply || thread.signals.recommendedNextMessage,
+      stats,
+    };
   }
 
   public getThreadMessages(threadId: string): WhatsAppMessage[] {
