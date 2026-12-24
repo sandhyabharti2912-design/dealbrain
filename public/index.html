@@ -2052,7 +2052,7 @@
             ${lastQuote ? `<div class="buyer-quote">"${esc(lastQuote)}"</div>` : ''}
             <div class="buyer-actions">
               <a href="${waHref}" target="_blank" class="btn btn-primary btn-sm">${t('waBtn')}</a>
-              <button class="btn btn-sm" onclick="openTimeline('${esc(b.threadId)}', '${esc(b.buyerName)}')">${t('chatBtn')}</button>
+              <button class="btn btn-sm" onclick="openTimeline('${esc(b.threadId)}', '${esc(b.buyerName)}')">${t('chatBtn')} (${b.messageCount || 0})</button>
               <button class="btn btn-sm" onclick="openRemModal('${esc(b.threadId)}', '${esc(b.buyerName)}')">${t('remBtn')}</button>
             </div>
           </article>`;
