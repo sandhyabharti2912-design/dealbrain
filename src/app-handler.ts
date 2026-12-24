@@ -240,12 +240,19 @@ export async function handleDealBrainRequest(
   const engine = activeWs.engine;
 
   try {
-    // Fast-path WhatsApp webhook challenge verification BEFORE Supabase hydration (prevents timeouts & supports whatapi.in)
+    // Temporary diagnostic endpoint (read-only metadata of last 3 webhook probes, no secrets/tokens)
+    if (req.method === "GET" && pathname === "/api/webhook/whatsapp-probe") {
+      const probes = (await loadRemoteStore<Array<Record<string, unknown>>>("webhook_probe_debug")) ?? [];
+      return sendJson(res, 200, { count: probes.length, probes });
+    }
+
+    // Fast-path WhatsApp webhook challenge verification BEFORE Supabase hydration (supports Meta & whatapi.in)
     if (req.method === "GET" && pathname === "/api/webhook/whatsapp") {
       const challenge =
         url.searchParams.get("hub.challenge") ??
         url.searchParams.get("hub_challenge") ??
         url.searchParams.get("challenge") ??
+        url.searchParams.get("echo") ??
         "";
       const token =
         url.searchParams.get("hub.verify_token") ??
@@ -257,15 +264,91 @@ export async function handleDealBrainRequest(
       const expectedToken = (
         process.env.WHATSAPP_VERIFY_TOKEN?.trim() || engine.getWhatsAppVerifyToken()
       );
-      if (challenge && (!strictToken || !token || token === expectedToken)) {
+      const safeQueryKeys = Array.from(url.searchParams.keys());
+      const hasToken = Boolean(token);
+      const tokenMatches = Boolean(token && token === expectedToken);
+      const statusToSend = challenge && (!strictToken || !hasToken || tokenMatches)
+        ? 200
+        : !challenge && hasToken && tokenMatches
+          ? 200
+          : 403;
+
+      try {
+        const prev = (await loadRemoteStore<Array<Record<string, unknown>>>("webhook_probe_debug")) ?? [];
+        const entry = {
+          at: new Date().toISOString(),
+          method: "GET",
+          queryKeys: safeQueryKeys,
+          hasChallenge: Boolean(challenge),
+          challengeSample: challenge ? challenge.slice(0, 40) : null,
+          hasVerifyToken: hasToken,
+          tokenMatches,
+          userAgent: String(req.headers["user-agent"] || "").slice(0, 80),
+          statusSent: statusToSend,
+        };
+        await saveRemoteStore("webhook_probe_debug", [entry, ...prev].slice(0, 5));
+      } catch {
+        // ignore probe logging errors
+      }
+
+      if (challenge && statusToSend === 200) {
         res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
         return res.end(challenge);
       }
-      if (!challenge && token && token === expectedToken) {
+      if (!challenge && statusToSend === 200) {
         res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
         return res.end("OK");
       }
       return sendJson(res, 403, { error: "Invalid verify_token or missing challenge" });
+    }
+
+    // Fast-path POST webhook probe logging + challenge reply for BSPs like whatapi.in
+    if (req.method === "POST" && pathname === "/api/webhook/whatsapp") {
+      const rawBuf = await readRawBody(req);
+      const rawText = rawBuf.toString("utf8");
+      let parsed: Record<string, unknown> = {};
+      try {
+        parsed = (rawText ? JSON.parse(rawText) : {}) as Record<string, unknown>;
+      } catch {
+        parsed = {};
+      }
+      const postChallenge =
+        typeof parsed.challenge === "string" || typeof parsed.challenge === "number"
+          ? String(parsed.challenge)
+          : typeof parsed["hub.challenge"] === "string" || typeof parsed["hub.challenge"] === "number"
+            ? String(parsed["hub.challenge"])
+            : typeof parsed.hub_challenge === "string" || typeof parsed.hub_challenge === "number"
+              ? String(parsed.hub_challenge)
+              : null;
+
+      try {
+        const prev = (await loadRemoteStore<Array<Record<string, unknown>>>("webhook_probe_debug")) ?? [];
+        const entry = {
+          at: new Date().toISOString(),
+          method: "POST",
+          queryKeys: Array.from(url.searchParams.keys()),
+          contentType: String(req.headers["content-type"] || "").slice(0, 80),
+          bodyKeys: Object.keys(parsed).slice(0, 20),
+          hasChallenge: Boolean(postChallenge),
+          hasEntry: Boolean(parsed.entry),
+          event: typeof parsed.event === "string" ? parsed.event : null,
+          type: typeof parsed.type === "string" ? parsed.type : null,
+          userAgent: String(req.headers["user-agent"] || "").slice(0, 80),
+          rawLen: rawText.length,
+        };
+        await saveRemoteStore("webhook_probe_debug", [entry, ...prev].slice(0, 5));
+      } catch {
+        // ignore probe logging errors
+      }
+
+      if (postChallenge && !parsed.entry) {
+        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end(postChallenge);
+      }
+
+      await ensureHydratedFromSupabase(activeWs);
+      const resSync = engine.ingestMetaWhatsAppWebhook(parsed);
+      return sendJson(res, 200, { ok: true, ...resSync });
     }
 
     // Hydrate from Supabase before serving API or share-target routes
@@ -720,6 +803,7 @@ export async function handleDealBrainRequest(
       pathname === "/sw.js" ||
       pathname === "/icon.svg" ||
       pathname === "/api/webhook/whatsapp" ||
+      pathname === "/api/webhook/whatsapp-probe" ||
       pathname === "/api/saas/request-otp" ||
       pathname === "/api/saas/verify-otp" ||
       pathname === "/api/saas/login-pin" ||
@@ -967,23 +1051,7 @@ export async function handleDealBrainRequest(
       });
     }
 
-    // Official Meta WhatsApp Business Cloud API / whatapi.in Live Incoming Message (POST)
-    if (req.method === "POST" && pathname === "/api/webhook/whatsapp") {
-      const body = await readJsonBody<Record<string, unknown>>(req);
-      // Some BSPs (including whatapi.in variants) verify webhooks via POST { challenge }
-      const postChallenge =
-        typeof body?.challenge === "string" || typeof body?.challenge === "number"
-          ? String(body.challenge)
-          : typeof body?.["hub.challenge"] === "string" || typeof body?.["hub.challenge"] === "number"
-            ? String(body["hub.challenge"])
-            : null;
-      if (postChallenge && !body.entry) {
-        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-        return res.end(postChallenge);
-      }
-      const resSync = engine.ingestMetaWhatsAppWebhook(body);
-      return sendJson(res, 200, { ok: true, ...resSync });
-    }
+    // (POST /api/webhook/whatsapp handled above fast-path)
 
     // PWA Web Share Target: receives WhatsApp "Export Chat", Call Audio & Email directly from phone Share Sheet
     if (req.method === "POST" && pathname === "/share-target") {
