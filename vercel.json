@@ -2,8 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index" },
-    { "source": "/share-target", "destination": "/api/index" },
+    { "source": "/api/(.*)", "destination": "/api/index?__path=/api/$1" },
+    { "source": "/share-target", "destination": "/api/index?__path=/share-target" },
     { "source": "/pro", "destination": "/pro.html" }
   ],
   "crons": [

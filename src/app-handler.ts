@@ -127,6 +127,11 @@ export async function handleDealBrainRequest(
   res: http.ServerResponse,
 ): Promise<void> {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+  const rewrittenPath = url.searchParams.get("__path");
+  if (rewrittenPath) {
+    url.pathname = rewrittenPath.startsWith("/") ? rewrittenPath : `/${rewrittenPath}`;
+    url.searchParams.delete("__path");
+  }
   const pathname = url.pathname;
 
   try {
