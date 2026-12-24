@@ -408,6 +408,8 @@ export async function handleDealBrainRequest(
     const isPublicRoute =
       pathname === "/" ||
       pathname === "/index.html" ||
+      pathname === "/welcome" ||
+      pathname === "/welcome.html" ||
       pathname === "/pro" ||
       pathname === "/pro.html" ||
       pathname === "/manifest.json" ||
@@ -1063,6 +1065,14 @@ export async function handleDealBrainRequest(
     if (req.method === "GET" && pathname === "/icon.svg") {
       res.writeHead(200, { "Content-Type": "image/svg+xml; charset=utf-8" });
       return res.end(fs.readFileSync(path.join(publicDir, "icon.svg"), "utf8"));
+    }
+
+    // Serve Landing & Pricing Page
+    if (req.method === "GET" && (pathname === "/welcome" || pathname === "/welcome.html")) {
+      const welcomePath = path.join(publicDir, "welcome.html");
+      const html = fs.readFileSync(welcomePath, "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(html);
     }
 
     // Serve Full Pro Dashboard UI
