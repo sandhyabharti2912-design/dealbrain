@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#008069" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
   <title>DealBrain — Broker ki WhatsApp Yaaddasht</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1245,6 +1247,21 @@
       <!-- Proactive 1-Tap Agent Actions -->
       <div id="agentSlot"></div>
 
+      <!-- Mobile PWA Install Strip (shows only when not yet installed) -->
+      <div id="pwaInstallBanner" style="display:none; background:linear-gradient(135deg,#e6f5f0,#f0fdf8); border:1px solid var(--brand-border); border-radius:14px; padding:11px 14px; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+          <img src="/icon-192.png" alt="DealBrain" width="34" height="34" style="border-radius:9px; flex-shrink:0;" />
+          <div style="font-size:12.5px; line-height:1.35;">
+            <strong style="color:var(--brand-hover); display:block;">📲 Phone par Install Karein</strong>
+            <span style="color:var(--text-2);" id="pwaBannerHint">WhatsApp → Export → Share → <strong>DealBrain</strong> enable hoga!</span>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="btn btn-primary btn-sm" id="pwaBannerBtn" onclick="installPwaApp()">Install App</button>
+          <button class="btn btn-ghost btn-sm" onclick="dismissInstallBanner()" title="Hide">✕</button>
+        </div>
+      </div>
+
       <!-- Compact Data Summary Strip -->
       <div class="data-strip">
         <div class="data-info">
@@ -1546,9 +1563,14 @@
         </div>
       </div>
 
-      <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:11px 13px; font-size:12px; color:var(--text-2); line-height:1.5;">
-        <strong>📱 Phone 1-Tap Share:</strong> WhatsApp mein <strong>More → Export Chat → Without Media → DealBrain</strong>.
-        <div style="margin-top:6px;">
+      <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:12px 14px; font-size:12px; color:var(--text-2); line-height:1.55;">
+        <strong style="color:var(--text); display:block; margin-bottom:5px;">📱 Mobile 1-Tap WhatsApp Share (No Folder Needed!)</strong>
+        <div style="display:grid; gap:3px;">
+          <span><strong>1.</strong> Phone mein Chrome ⋮ → <strong>Install App</strong> dabao (1 baar)</span>
+          <span><strong>2.</strong> WhatsApp chat kholo → <strong>More → Export Chat → Without Media</strong></span>
+          <span><strong>3.</strong> Share menu mein <strong>DealBrain</strong> tap karo → seedha auto-import! ✅</span>
+        </div>
+        <div style="margin-top:8px;">
           <button class="btn btn-sm" id="pwaInstallBtn" style="display:none; background:#fff; border-color:var(--brand); color:var(--brand);" onclick="installPwaApp()">📲 Install DealBrain App</button>
         </div>
       </div>
@@ -3108,22 +3130,67 @@
 
     // ── PWA Install & Share Target Feedback ─────────────────────────────
     let deferredInstallPrompt = null;
+    const isStandaloneApp = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isMobileUa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    const isIosUa = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
+
+    function showInstallUi() {
+      if (isStandaloneApp) return;
+      if (localStorage.getItem('db_hide_install_banner') === '1') return;
+      const banner = document.getElementById('pwaInstallBanner');
+      if (banner) banner.style.display = 'flex';
+      const btn = document.getElementById('pwaInstallBtn');
+      if (btn) btn.style.display = 'inline-flex';
+      if (isIosUa && !deferredInstallPrompt) {
+        const hint = document.getElementById('pwaBannerHint');
+        const bBtn = document.getElementById('pwaBannerBtn');
+        if (hint) hint.innerHTML = 'Safari Share (↑) → <strong>Add to Home Screen</strong> karein.';
+        if (bBtn) bBtn.style.display = 'none';
+      }
+    }
+
+    function dismissInstallBanner() {
+      localStorage.setItem('db_hide_install_banner', '1');
+      const banner = document.getElementById('pwaInstallBanner');
+      if (banner) banner.style.display = 'none';
+    }
+
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
+      showInstallUi();
+    });
+
+    if (isMobileUa && !isStandaloneApp) {
+      setTimeout(showInstallUi, 1200);
+    }
+
+    window.addEventListener('appinstalled', () => {
+      showToast('DealBrain phone par install ho gaya! Ab WhatsApp Share mein dikhega ✅');
+      const banner = document.getElementById('pwaInstallBanner');
+      if (banner) banner.style.display = 'none';
       const btn = document.getElementById('pwaInstallBtn');
-      if (btn) btn.style.display = 'inline-flex';
+      if (btn) btn.style.display = 'none';
+      deferredInstallPrompt = null;
     });
 
     async function installPwaApp() {
-      if (!deferredInstallPrompt) return;
+      if (!deferredInstallPrompt) {
+        showToast(isIosUa
+          ? 'Safari Share (↑) → Add to Home Screen dabao!'
+          : 'Chrome menu (⋮) → Install App / Add to Home Screen dabao!');
+        return;
+      }
       deferredInstallPrompt.prompt();
       const choice = await deferredInstallPrompt.userChoice;
       if (choice?.outcome === 'accepted') {
         showToast('DealBrain phone par install ho gaya! ✅');
+        const banner = document.getElementById('pwaInstallBanner');
+        if (banner) banner.style.display = 'none';
         const btn = document.getElementById('pwaInstallBtn');
         if (btn) btn.style.display = 'none';
       }

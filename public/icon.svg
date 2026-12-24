@@ -1,10 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="28" fill="#00a884"/>
-  <!-- Brain outline -->
-  <path d="M64 22c-23 0-42 17-42 38 0 10 4 19 10.5 25.5L26 108l22-7c4.9 1.3 10 2 16 2 23 0 42-17 42-38S87 22 64 22z" fill="#0b141a"/>
-  <!-- B letter for BrokerOS -->
-  <text x="64" y="73" font-family="Arial Black, sans-serif" font-size="38" font-weight="900" fill="#00a884" text-anchor="middle">B</text>
-  <!-- small dot -->
-  <circle cx="96" cy="34" r="10" fill="#fcd34d"/>
-  <text x="96" y="38" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="#0b141a" text-anchor="middle">OS</text>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00a884"/>
+      <stop offset="100%" stop-color="#006654"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <circle cx="64" cy="60" r="36" fill="#f8fffc"/>
+  <path d="M40 80 L58 92 L32 98 Z" fill="#f8fffc"/>
+  <text x="64" y="75" font-family="Inter, Arial, sans-serif" font-size="44" font-weight="800" fill="#00765e" text-anchor="middle">D</text>
+  <circle cx="92" cy="34" r="14" fill="#fbbf24"/>
+  <path d="M92 24 L94.8 31.2 L102 34 L94.8 36.8 L92 44 L89.2 36.8 L82 34 L89.2 31.2 Z" fill="#0b231e"/>
 </svg>

@@ -803,6 +803,9 @@ export async function handleDealBrainRequest(
       pathname === "/manifest.json" ||
       pathname === "/sw.js" ||
       pathname === "/icon.svg" ||
+      pathname === "/icon-192.png" ||
+      pathname === "/icon-512.png" ||
+      pathname === "/icon-maskable-512.png" ||
       pathname === "/api/webhook/whatsapp" ||
       pathname === "/api/saas/request-otp" ||
       pathname === "/api/saas/verify-otp" ||
@@ -1450,6 +1453,20 @@ export async function handleDealBrainRequest(
     if (req.method === "GET" && pathname === "/icon.svg") {
       res.writeHead(200, { "Content-Type": "image/svg+xml; charset=utf-8" });
       return res.end(fs.readFileSync(path.join(publicDir, "icon.svg"), "utf8"));
+    }
+
+    if (
+      req.method === "GET" &&
+      (pathname === "/icon-192.png" ||
+        pathname === "/icon-512.png" ||
+        pathname === "/icon-maskable-512.png")
+    ) {
+      const fileName = pathname.slice(1);
+      res.writeHead(200, {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=86400",
+      });
+      return res.end(fs.readFileSync(path.join(publicDir, fileName)));
     }
 
     // Serve WhatsApp OTP Broker Login Page
