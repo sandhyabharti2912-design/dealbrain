@@ -1332,12 +1332,11 @@
             <div class="section-title" id="profNameHeading">Broker</div>
             <div class="muted" id="profSubText">DealBrain • Smart WhatsApp Memory</div>
             <div id="saasBadgeRow" style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-top:7px;">
-              <span class="agent-badge" id="saasPlanBadge">Private Workspace</span>
-              <a href="/login" class="btn btn-soft btn-sm" id="saasLoginLink" style="padding:4px 10px; font-size:11.5px;">📲 WhatsApp OTP Login</a>
+              <span class="agent-badge" id="saasPlanBadge" style="white-space:nowrap;">Private Workspace</span>
+              <a href="/login" class="btn btn-soft btn-sm" id="saasLoginLink" style="padding:4px 10px; font-size:11.5px;">📲 Sign In</a>
               <button class="btn btn-danger btn-sm" id="saasLogoutBtn" style="display:none; padding:4px 10px; font-size:11.5px;" onclick="logoutSaas()">Logout</button>
             </div>
           </div>
-          <button class="btn btn-sm" onclick="toggleLang()" id="profLangBtn">Switch Language</button>
         </div>
 
         <div class="profile-stats">
@@ -1375,7 +1374,7 @@
         <div class="row">
           <div>
             <h3 class="section-title" style="font-size:16px;">🔒 App Lock PIN</h3>
-            <p class="muted" style="font-size:12px; margin-top:2px;">Apne buyers aur chats ko 4–8 digit PIN se lock rakhein (Supabase mein safe hash save hota hai).</p>
+            <p class="muted" id="pinCardSub" style="font-size:12px; margin-top:2px;">Apne buyers aur chats ko 4–8 digit PIN se lock rakhein (Supabase mein safe hash save hota hai).</p>
           </div>
           <span class="agent-badge" id="pinStatusBadge">Unlocked</span>
         </div>
@@ -1843,6 +1842,8 @@
       setTxt('chipQ3', isEn ? '"Who should I call today?"' : '"Aaj kis ko call karun?"');
       setPh('visitInput', isEn ? 'e.g. Showed Gupta ji a 3BHK — liked the kitchen but ₹90L felt high, follow up day after tomorrow.' : 'Jaise: Gupta ji ko 3BHK dikhaya, kitchen pasand aaya par 90 lakh zyada laga, parso phir baat karni hai.');
       setPh('profBrokerName', isEn ? 'e.g. Rajesh Sharma or You' : 'Jaise: Rajesh Sharma ya You');
+      setTxt('profGeminiLabel', isEn ? 'Gemini AI Key (Optional — works offline too)' : 'Gemini AI Key (Optional — bina key ke bhi chalta hai)');
+      setTxt('pinCardSub', isEn ? 'Lock your buyers & chats with a 4–8 digit PIN (stored safely hashed in Supabase).' : 'Apne buyers aur chats ko 4–8 digit PIN se lock rakhein (Supabase mein safe hash save hota hai).');
       setTxt('pinNewLabel', isEn ? 'New PIN (4–8 digits)' : 'Naya PIN (4–8 digits)');
       setPh('pinNewInput', isEn ? 'e.g. 4829' : 'Jaise: 4829');
       const repSub = document.getElementById('repSub');
