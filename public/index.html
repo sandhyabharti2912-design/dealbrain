@@ -1324,70 +1324,52 @@
     </div>
   </nav>
 
-  <!-- Upload Modal (WhatsApp / Call / Email) -->
+  <!-- Smart Auto-Detect Upload Modal (Zero Tabs, Zero Extra Clicks!) -->
   <div class="modal-bg" id="uploadModal" onclick="if(event.target===this) closeModal('uploadModal')">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Chats, Calls ya Emails Add Karein</h3>
+        <h3>⚡ Smart Auto-Import</h3>
         <button class="btn btn-ghost btn-sm" onclick="closeModal('uploadModal')">✕</button>
       </div>
 
-      <div class="upload-tabs">
-        <button class="u-tab active" id="utab-wa" onclick="switchUploadTab('wa')">💬 WhatsApp</button>
-        <button class="u-tab" id="utab-call" onclick="switchUploadTab('call')">📞 Call</button>
-        <button class="u-tab" id="utab-email" onclick="switchUploadTab('email')">✉️ Email</button>
-      </div>
+      <p class="muted" style="font-size:13px; margin-top:-6px;">
+        Koi bhi file daalo — <strong>WhatsApp, Call Recording, ya Email</strong> — file select karte hi <strong>automatic import &amp; analysis</strong> ho jayega!
+      </p>
 
-      <div id="upane-wa" style="display:grid; gap:10px;">
-        <label class="file-drop">
-          <strong>WhatsApp Export (.txt ya .zip) chunein</strong><br/>
-          <span>WhatsApp → Chat → More → Export Chat → Without Media</span>
-          <input type="file" id="waFileInput" accept=".txt,.zip" multiple style="display:none;" onchange="handleWaFileLabel(this)" />
+      <label class="file-drop" id="smartDropZone" style="padding:26px 18px; border-color:var(--brand-border); background:var(--brand-soft);">
+        <div style="font-size:28px; margin-bottom:6px;">📥</div>
+        <strong style="color:var(--brand-hover); font-size:15px;">Files Chunein ya Yahan Drop Karein</strong><br/>
+        <span style="font-size:12px;">WhatsApp (<code>.txt/.zip</code>) • Call (<code>.mp3/.wav/.m4a</code>) • Email (<code>.eml</code>)</span>
+        <input type="file" id="smartFileInput" accept=".txt,.zip,.eml,.mp3,.wav,.m4a,.ogg,.opus,.webm,audio/*" multiple style="display:none;" onchange="autoImportSelectedFiles(this.files)" />
+      </label>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <label class="btn btn-sm" style="flex:1; cursor:pointer;">
+          📁 Poora Folder Scan Karo
+          <input type="file" webkitdirectory directory multiple style="display:none;" onchange="autoImportSelectedFiles(this.files)" />
         </label>
-        <div class="muted" id="waFileName" style="text-align:center;"></div>
-        <button class="btn btn-primary" onclick="uploadWaFiles()">Upload WhatsApp</button>
-        <div style="background:var(--brand-soft); border:1px solid var(--brand-border); border-radius:12px; padding:12px 14px; font-size:12.5px; color:#064e3b; line-height:1.5;">
-          <strong style="display:block; margin-bottom:4px;">📱 Phone Se 1-Tap Share (Best!)</strong>
-          1) Chrome se <strong>Install / Add to Home Screen</strong> karein.<br/>
-          2) WhatsApp mein: <strong>More → Export Chat → Without Media</strong>.<br/>
-          3) Share sheet mein <strong>DealBrain</strong> chunein — chat turant import hogi!
-          <div style="margin-top:8px;">
-            <button class="btn btn-sm" id="pwaInstallBtn" style="display:none; background:#fff; border-color:var(--brand); color:var(--brand);" onclick="installPwaApp()">📲 Install DealBrain App</button>
-          </div>
+        <button class="btn btn-soft btn-sm" onclick="closeModal('uploadModal'); loadDemoData();">⚡ Demo Try</button>
+      </div>
+
+      <div id="smartImportProgress" class="muted" style="display:none; text-align:center; font-weight:600; color:var(--brand-hover); background:#f0fdf8; border:1px solid var(--brand-border); border-radius:10px; padding:10px;"></div>
+
+      <div class="field" style="padding-top:6px; border-top:1px solid var(--border);">
+        <label>Ya kuch bhi paste karein (WhatsApp chat / Call note / Email)</label>
+        <textarea id="smartPasteInput" rows="2" placeholder="Jaise: Sharma ji call: 5L token ready hai, Saturday final karte hain..."></textarea>
+        <div style="display:flex; gap:8px; margin-top:8px; align-items:center;">
+          <input id="smartPasteBuyer" type="text" placeholder="Buyer naam (optional)" style="flex:1;" />
+          <button class="btn btn-primary btn-sm" onclick="autoImportPastedText()">Save &amp; Analyze</button>
         </div>
       </div>
 
-      <div id="upane-call" style="display:none; gap:10px;">
-        <div class="field">
-          <label>Buyer ka naam</label>
-          <input id="callBuyer" type="text" placeholder="Jaise: Sharma Ji" />
+      <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:11px 13px; font-size:12px; color:var(--text-2); line-height:1.5;">
+        <strong>📱 Phone 1-Tap Share:</strong> WhatsApp mein <strong>More → Export Chat → Without Media → DealBrain</strong>.
+        <div style="margin-top:6px;">
+          <button class="btn btn-sm" id="pwaInstallBtn" style="display:none; background:#fff; border-color:var(--brand); color:var(--brand);" onclick="installPwaApp()">📲 Install DealBrain App</button>
         </div>
-        <label class="file-drop" style="padding:12px;">
-          <strong>Optional: Call Audio (.mp3 / .wav / .m4a) chunein</strong>
-          <input type="file" id="callAudioInput" accept="audio/*,.mp3,.wav,.m4a,.ogg,.opus,.webm" style="display:none;" onchange="document.getElementById('callAudioName').textContent=this.files?.[0]?.name || ''" />
-        </label>
-        <div class="muted" id="callAudioName" style="text-align:center; font-size:12px;"></div>
-        <div class="field">
-          <label>Ya call notes / transcript</label>
-          <textarea id="callText" rows="3" placeholder="Jaise: 5 lakh token ready hai, Saturday ko final karna hai"></textarea>
-        </div>
-        <button class="btn btn-primary" onclick="uploadCallNote()">Save Call Recording</button>
       </div>
 
-      <div id="upane-email" style="display:none; gap:10px;">
-        <label class="file-drop" style="padding:12px;">
-          <strong>Optional: Email file (.eml / .txt) chunein</strong>
-          <input type="file" id="emailFileInput" accept=".eml,.txt" style="display:none;" onchange="document.getElementById('emailFileName').textContent=this.files?.[0]?.name || ''" />
-        </label>
-        <div class="muted" id="emailFileName" style="text-align:center; font-size:12px;"></div>
-        <div class="field">
-          <label>Ya email paste karein</label>
-          <textarea id="emailText" rows="4" placeholder="From: rahul@example.com&#10;Subject: Sector 137 3BHK&#10;Budget 85L, ready to move..."></textarea>
-        </div>
-        <button class="btn btn-primary" onclick="uploadEmailNote()">Save Email</button>
-      </div>
-
-      <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; color:var(--muted); cursor:pointer;">
+      <label style="display:flex; align-items:flex-start; gap:8px; font-size:11.5px; color:var(--muted); cursor:pointer;">
         <input type="checkbox" id="consentCheck" checked style="margin-top:3px;" />
         Main confirm karta hoon ki mere paas in buyer chats/calls ko follow-up ke liye save karne ki permission hai.
       </label>
@@ -1637,22 +1619,174 @@
       history.replaceState({}, '', url.toString());
     }
 
-    function switchUploadTab(tab) {
-      ['wa', 'call', 'email'].forEach(t => {
-        document.getElementById(`utab-${t}`).classList.toggle('active', t === tab);
-        document.getElementById(`upane-${t}`).style.display = t === tab ? 'grid' : 'none';
-      });
-    }
+    function switchUploadTab() { /* Unified auto-detect modal */ }
 
-    function openUploadModal(tab) {
-      if (tab) switchUploadTab(tab);
+    function openUploadModal() {
+      const prog = document.getElementById('smartImportProgress');
+      if (prog) { prog.style.display = 'none'; prog.textContent = ''; }
       openModal('uploadModal');
     }
 
-    function handleWaFileLabel(input) {
-      const names = Array.from(input.files || []).map(f => f.name).join(', ');
-      document.getElementById('waFileName').textContent = names ? `Selected: ${names}` : '';
+    function inferBuyerFromFile(fileName) {
+      return String(fileName || '')
+        .replace(/\.[^.]+$/, '')
+        .replace(/^(call[_\s-]*recording|whatsapp\s*chat\s*with|recording|call|audio|rec)[_\s-]*/i, '')
+        .replace(/[_\s-]*\d{6,14}$/g, '')
+        .replace(/[_-]+/g, ' ')
+        .trim() || 'Call Buyer';
     }
+
+    async function fileToBase64(file) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    async function autoImportSelectedFiles(fileList) {
+      const files = Array.from(fileList || []).filter(f => f.name.toLowerCase() !== 'readme.txt');
+      if (!files.length) return;
+      const consent = document.getElementById('consentCheck')?.checked ?? true;
+      const prog = document.getElementById('smartImportProgress');
+      if (prog) {
+        prog.style.display = 'block';
+        prog.textContent = `⏳ ${files.length} file(s) auto-detect & import ho rahi hain...`;
+      }
+
+      const waInputs = [];
+      let waCount = 0, callCount = 0, emailCount = 0, totalMsgs = 0;
+
+      try {
+        for (const f of files) {
+          const lower = f.name.toLowerCase();
+          if (lower.endsWith('.eml')) {
+            const res = await fetch('/api/ingest/email', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ consentAccepted: consent, fileName: f.name, rawEmlOrText: await f.text() }),
+            });
+            if (res.ok) {
+              const d = await res.json();
+              emailCount += 1;
+              totalMsgs += d.importedMessages ?? 1;
+            }
+          } else if (/\.(mp3|wav|m4a|ogg|opus|webm)$/.test(lower)) {
+            const res = await fetch('/api/ingest/call', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                consentAccepted: consent,
+                buyerName: inferBuyerFromFile(f.name),
+                audioFileName: f.name,
+                audioBase64: await fileToBase64(f),
+                mimeType: f.type || 'audio/mpeg',
+              }),
+            });
+            if (res.ok) {
+              const d = await res.json();
+              callCount += 1;
+              totalMsgs += d.importedMessages ?? 1;
+            }
+          } else if (lower.endsWith('.zip')) {
+            waInputs.push({ fileName: f.name, zipBase64: await fileToBase64(f) });
+            waCount += 1;
+          } else if (lower.endsWith('.txt')) {
+            waInputs.push({ fileName: f.name, contentText: await f.text() });
+            waCount += 1;
+          }
+        }
+
+        if (waInputs.length > 0) {
+          const res = await fetch('/api/ingest/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ consentAccepted: consent, files: waInputs }),
+          });
+          if (res.ok) {
+            const d = await res.json();
+            totalMsgs += d.importedMessages ?? 0;
+          }
+        }
+
+        const totalFiles = waCount + callCount + emailCount;
+        if (totalFiles > 0) {
+          const summary = `✅ Auto-Imported! WA:${waCount} • Call:${callCount} • Email:${emailCount} (${totalMsgs} msg)`;
+          if (prog) prog.textContent = summary;
+          showToast(summary);
+          await loadState();
+          agentExpanded = true;
+          if (window._latestAgent) renderAgentActions(window._latestAgent);
+          setTimeout(() => closeModal('uploadModal'), 700);
+          switchView('ask');
+        } else {
+          if (prog) prog.textContent = 'Koi supported file (.txt/.zip/.eml/.mp3/.wav/.m4a) nahi mili.';
+        }
+      } catch {
+        if (prog) prog.textContent = 'Import mein dikkat aayi, dubara try karein.';
+        showToast('Import fail ho gaya.');
+      }
+      const inp = document.getElementById('smartFileInput');
+      if (inp) inp.value = '';
+    }
+
+    async function autoImportPastedText() {
+      const text = document.getElementById('smartPasteInput').value.trim();
+      const buyer = document.getElementById('smartPasteBuyer').value.trim();
+      if (!text) return showToast('Pehle kuch paste karein.');
+      const consent = document.getElementById('consentCheck')?.checked ?? true;
+
+      let res;
+      if (/^from:\s*|^subject:\s*|@/im.test(text)) {
+        res = await fetch('/api/ingest/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ consentAccepted: consent, rawEmlOrText: text, buyerNameOverride: buyer || undefined }),
+        });
+      } else if (/\[\d{1,2}:\d{2}\]|call|phone|token/i.test(text) && !/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(text)) {
+        res = await fetch('/api/ingest/call', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ consentAccepted: consent, buyerName: buyer || 'Call Buyer', transcriptText: text }),
+        });
+      } else {
+        res = await fetch('/api/ingest/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            consentAccepted: consent,
+            files: [{ fileName: `${buyer || 'Pasted Chat'}.txt`, contentText: text, buyerNameOverride: buyer || undefined }],
+          }),
+        });
+      }
+
+      if (res.ok) {
+        document.getElementById('smartPasteInput').value = '';
+        document.getElementById('smartPasteBuyer').value = '';
+        closeModal('uploadModal');
+        showToast('✅ Smart import complete! Agent actions update ho gaye.');
+        await loadState();
+        agentExpanded = true;
+        if (window._latestAgent) renderAgentActions(window._latestAgent);
+        switchView('ask');
+      } else {
+        showToast('Import fail ho gaya.');
+      }
+    }
+
+    // Global drag & drop anywhere on the page -> instant auto-import!
+    document.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      const dz = document.getElementById('smartDropZone');
+      if (dz) dz.style.borderColor = 'var(--brand)';
+    });
+    document.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) {
+        openUploadModal();
+        autoImportSelectedFiles(files);
+      }
+    });
 
     // ── Load State ──────────────────────────────────────────────────────
     async function loadState() {
