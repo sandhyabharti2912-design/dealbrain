@@ -18,9 +18,19 @@ import {
 } from "./revival-engine.ts";
 import {
   getWhatsAppApiStatus,
+  normalizeWhatsAppNumber,
   sendWhatsAppTemplateMessage,
   sendWhatsAppTextMessage,
 } from "./whatsapp-sender.ts";
+import {
+  generateSixDigitOtp,
+  getSaaSUser,
+  saveLoginOtp,
+  signWorkspaceToken,
+  upsertSaaSUser,
+  verifyAndConsumeLoginOtp,
+  verifyWorkspaceToken,
+} from "./workspace-registry.ts";
 import type { DealBrainStoreData, StagingStyle, ToughPersonaId, VoiceVisitDraft } from "./types.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -48,50 +58,96 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-export const engine = new DealBrainEngine(dataDir);
+interface WorkspaceEntry {
+  storeKey: string;
+  engine: DealBrainEngine;
+  hydrated: boolean;
+  dirty: boolean;
+}
+
+const workspacePool = new Map<string, WorkspaceEntry>();
+
+function createWorkspaceEntry(storeKey: string, customDataDir: string): WorkspaceEntry {
+  const wsEngine = new DealBrainEngine(customDataDir);
+  const entry: WorkspaceEntry = {
+    storeKey,
+    engine: wsEngine,
+    hydrated: false,
+    dirty: false,
+  };
+  wsEngine.setPersistHook(() => {
+    if (isSupabaseConfigured()) {
+      entry.dirty = true;
+    }
+  });
+  workspacePool.set(storeKey, entry);
+  return entry;
+}
+
+function getWorkspaceEntry(storeKey: string): WorkspaceEntry {
+  const existing = workspacePool.get(storeKey);
+  if (existing) return existing;
+  const safeKey = storeKey.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const wsDir = path.join(dataDir, "workspaces", safeKey);
+  // Keep pool bounded on long-running Node servers
+  if (workspacePool.size > 40) {
+    for (const [k] of workspacePool) {
+      if (k !== supabaseStoreKey) {
+        workspacePool.delete(k);
+        break;
+      }
+    }
+  }
+  return createWorkspaceEntry(safeKey, wsDir);
+}
+
+const defaultWorkspace = createWorkspaceEntry(supabaseStoreKey, dataDir);
+export const engine = defaultWorkspace.engine;
 export const autoImportAgent = new AutoImportAgent({
   dataDir,
   defaultWatchFolder: watchDir,
   engine,
 });
 
-// Wire durable Supabase Postgres sync hook
-let hydratedFromSupabase = false;
-let storeDirty = false;
-
-engine.setPersistHook(() => {
-  if (isSupabaseConfigured()) {
-    storeDirty = true;
-  }
-});
-
-async function ensureHydratedFromSupabase() {
+async function ensureHydratedFromSupabase(ws: WorkspaceEntry) {
   if (!isSupabaseConfigured()) return;
   // On Vercel serverless, always fetch fresh remote state on cold start
-  if (hydratedFromSupabase && !isVercel) return;
+  if (ws.hydrated && !isVercel) return;
   try {
-    const remote = await loadRemoteStore<DealBrainStoreData>(supabaseStoreKey);
+    const remote = await loadRemoteStore<DealBrainStoreData>(ws.storeKey);
     if (remote && (remote.threads?.length || remote.messages?.length || remote.brokerName)) {
-      engine.replaceStoreData(remote);
+      ws.engine.replaceStoreData(remote);
     }
-    hydratedFromSupabase = true;
+    ws.hydrated = true;
   } catch (err) {
-    console.error("[Supabase] Hydrate failed:", err instanceof Error ? err.message : String(err));
+    console.error(`[Supabase] Hydrate failed (${ws.storeKey}):`, err instanceof Error ? err.message : String(err));
   }
 }
 
-async function flushSupabaseIfDirty() {
-  if (!storeDirty || !isSupabaseConfigured()) return;
-  storeDirty = false;
+async function flushSupabaseIfDirty(ws: WorkspaceEntry) {
+  if (!ws.dirty || !isSupabaseConfigured()) return;
+  ws.dirty = false;
   try {
-    await saveRemoteStore(supabaseStoreKey, engine.exportStoreData());
+    await saveRemoteStore(ws.storeKey, ws.engine.exportStoreData());
   } catch (err) {
-    console.error("[Supabase] Persist failed:", err instanceof Error ? err.message : String(err));
+    console.error(`[Supabase] Persist failed (${ws.storeKey}):`, err instanceof Error ? err.message : String(err));
   }
 }
 
 const envAccessPin = process.env.DEAL_BRAIN_PIN?.trim() || "";
 const sessionSecret = process.env.DEAL_BRAIN_SESSION_SECRET?.trim() || "dealbrain-local-session-secret";
+
+function parseCookieValue(req: http.IncomingMessage, name: string): string | null {
+  const cookieHeader = req.headers.cookie || "";
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+  return match ? match[1].trim() : null;
+}
+
+function getAuthenticatedSaasPhone(req: http.IncomingMessage): string | null {
+  const token = parseCookieValue(req, "db_ws");
+  if (!token) return null;
+  return verifyWorkspaceToken(token, sessionSecret);
+}
 
 function hashPin(pin: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -109,17 +165,20 @@ function verifyPinHash(pin: string, stored: string): boolean {
   return timingSafeEqual(actualBuf, expectedBuf);
 }
 
-function getActivePinState(): { required: boolean; source: "APP" | "ENV" | "NONE"; marker: string } {
-  const appHash = engine.getAppPinHash();
+function getActivePinState(wsEngine: DealBrainEngine): { required: boolean; source: "APP" | "ENV" | "NONE"; marker: string } {
+  const appHash = wsEngine.getAppPinHash();
   if (appHash) return { required: true, source: "APP", marker: appHash };
-  if (envAccessPin) return { required: true, source: "ENV", marker: envAccessPin };
+  // Only apply global env PIN to the default single-tenant workspace
+  if (wsEngine === defaultWorkspace.engine && envAccessPin) {
+    return { required: true, source: "ENV", marker: envAccessPin };
+  }
   return { required: false, source: "NONE", marker: "" };
 }
 
-function verifySubmittedPin(pin: string): boolean {
-  const appHash = engine.getAppPinHash();
+function verifySubmittedPin(wsEngine: DealBrainEngine, pin: string): boolean {
+  const appHash = wsEngine.getAppPinHash();
   if (appHash) return verifyPinHash(pin, appHash);
-  if (envAccessPin) {
+  if (wsEngine === defaultWorkspace.engine && envAccessPin) {
     const a = Buffer.from(pin);
     const b = Buffer.from(envAccessPin);
     return a.length === b.length && timingSafeEqual(a, b);
@@ -131,14 +190,12 @@ function signAuthCookie(marker: string): string {
   return createHmac("sha256", sessionSecret).update(`pin:${marker}`).digest("hex");
 }
 
-function isRequestAuthenticated(req: http.IncomingMessage): boolean {
-  const st = getActivePinState();
+function isRequestAuthenticated(req: http.IncomingMessage, wsEngine: DealBrainEngine): boolean {
+  const st = getActivePinState(wsEngine);
   if (!st.required) return true;
-  const cookieHeader = req.headers.cookie || "";
-  const match = cookieHeader.match(/(?:^|;\s*)db_auth=([^;]+)/);
-  if (!match) return false;
+  const actual = parseCookieValue(req, "db_auth");
+  if (!actual) return false;
   const expected = signAuthCookie(st.marker);
-  const actual = match[1].trim();
   if (expected.length !== actual.length) return false;
   return timingSafeEqual(Buffer.from(expected), Buffer.from(actual));
 }
@@ -176,16 +233,106 @@ export async function handleDealBrainRequest(
     url.searchParams.delete("__path");
   }
   const pathname = url.pathname;
+  const saasPhone = getAuthenticatedSaasPhone(req);
+  const activeWs = saasPhone ? getWorkspaceEntry(`ws_${saasPhone}`) : defaultWorkspace;
+  const engine = activeWs.engine;
 
   try {
     // Hydrate from Supabase before serving API or share-target routes
     if (pathname.startsWith("/api/") || pathname === "/share-target") {
-      await ensureHydratedFromSupabase();
+      await ensureHydratedFromSupabase(activeWs);
+    }
+
+    // ─── Multi-User SaaS: WhatsApp OTP Signup / Login ───────────────────────
+    if (req.method === "POST" && pathname === "/api/saas/request-otp") {
+      const body = await readJsonBody<{ phone?: string; name?: string }>(req);
+      const normPhone = normalizeWhatsAppNumber(body.phone);
+      if (!normPhone) {
+        return sendJson(res, 400, { error: "Valid WhatsApp number daalein (e.g. 98xxxxxxxx)." });
+      }
+      if (!getWhatsAppApiStatus().configured) {
+        return sendJson(res, 503, { error: "WhatsApp Business API configured nahi hai." });
+      }
+      const otp = generateSixDigitOtp();
+      await saveLoginOtp(normPhone, otp, body.name);
+      const msg = `🔐 *DealBrain Login OTP*\n\nAapka 6-digit OTP hai: *${otp}*\nYe 10 minute ke liye valid hai.\n\nWelcome to DealBrain!`;
+      const sendRes = await sendWhatsAppTextMessage({ to: normPhone, text: msg });
+      if (!sendRes.sent) {
+        return sendJson(res, 502, {
+          error: `OTP WhatsApp par send nahi hua: ${sendRes.reason} (Tip: Pehle Business WA par 'Hi' bhej kar 24h window kholein.)`,
+        });
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        phone: normPhone,
+        message: `OTP +${normPhone.slice(0, 2)} ••••${normPhone.slice(-4)} par bhej diya gaya hai! ✅`,
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/saas/verify-otp") {
+      const body = await readJsonBody<{ phone?: string; otp?: string; name?: string }>(req);
+      const normPhone = normalizeWhatsAppNumber(body.phone);
+      const otp = (body.otp ?? "").trim();
+      if (!normPhone) return sendJson(res, 400, { error: "Valid WhatsApp number zaroori hai." });
+      if (!/^\d{6}$/.test(otp)) return sendJson(res, 400, { error: "6-digit OTP daalein." });
+
+      const check = await verifyAndConsumeLoginOtp(normPhone, otp);
+      if (!check.ok) {
+        return sendJson(res, 401, { error: check.error || "Galat OTP." });
+      }
+
+      const user = await upsertSaaSUser(normPhone, body.name || check.name);
+      const userWs = getWorkspaceEntry(user.workspaceKey);
+      await ensureHydratedFromSupabase(userWs);
+      const summary = userWs.engine.getStateSummary();
+      if (!summary.reportPhone || summary.brokerName === "You") {
+        userWs.engine.updateSettings({
+          brokerName: user.name,
+          reportPhone: user.phone,
+        });
+        await flushSupabaseIfDirty(userWs);
+      }
+
+      const secureAttr = isVercel ? "; Secure" : "";
+      const wsToken = signWorkspaceToken(user.phone, sessionSecret);
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Set-Cookie": [
+          `db_ws=${wsToken}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=2592000`,
+          `db_auth=; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=0`,
+        ],
+      });
+      return res.end(JSON.stringify({ ok: true, user }));
+    }
+
+    if (req.method === "GET" && pathname === "/api/saas/me") {
+      if (!saasPhone) {
+        return sendJson(res, 200, { loggedIn: false, user: null, workspaceKey: "primary" });
+      }
+      const user = await getSaaSUser(saasPhone);
+      return sendJson(res, 200, {
+        loggedIn: Boolean(user),
+        user,
+        workspaceKey: activeWs.storeKey,
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/saas/logout") {
+      const secureAttr = isVercel ? "; Secure" : "";
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Set-Cookie": [
+          `db_ws=; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=0`,
+          `db_auth=; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=0`,
+        ],
+      });
+      return res.end(JSON.stringify({ ok: true }));
     }
 
     if (req.method === "GET" && pathname === "/api/health") {
       const sb = await checkSupabaseHealth();
-      const pinState = getActivePinState();
+      const pinState = getActivePinState(engine);
+      const saasUser = saasPhone ? await getSaaSUser(saasPhone) : null;
       return sendJson(res, 200, {
         service: "Deal Brain",
         version: "0.2.0-pilot",
@@ -193,9 +340,18 @@ export async function handleDealBrainRequest(
         storage: sb.configured ? "supabase" : "local-disk",
         supabaseOk: sb.ok,
         supabaseError: sb.error,
+        workspaceMode: saasPhone ? "multi-tenant" : "default",
+        saasUser: saasUser
+          ? {
+              name: saasUser.name,
+              phoneMasked: `••••${saasUser.phone.slice(-4)}`,
+              plan: saasUser.plan,
+              trialEndsAtIso: saasUser.trialEndsAtIso,
+            }
+          : null,
         pinRequired: pinState.required,
         pinSource: pinState.source,
-        authenticated: isRequestAuthenticated(req),
+        authenticated: isRequestAuthenticated(req, engine),
         aiEngine: engine.getActiveAiMode(),
         whatsappApiConfigured: getWhatsAppApiStatus().configured,
         totalThreads: engine.getStateSummary().totalThreads,
@@ -267,9 +423,9 @@ export async function handleDealBrainRequest(
 
     if (req.method === "POST" && pathname === "/api/auth/login") {
       const body = await readJsonBody<{ pin?: string }>(req);
-      const st = getActivePinState();
-      if (!st.required || (body.pin && verifySubmittedPin(body.pin.trim()))) {
-        const nextSt = getActivePinState();
+      const st = getActivePinState(engine);
+      if (!st.required || (body.pin && verifySubmittedPin(engine, body.pin.trim()))) {
+        const nextSt = getActivePinState(engine);
         const token = nextSt.required ? signAuthCookie(nextSt.marker) : "open";
         const secureAttr = isVercel ? "; Secure" : "";
         res.writeHead(200, {
@@ -282,13 +438,13 @@ export async function handleDealBrainRequest(
     }
 
     if (req.method === "POST" && pathname === "/api/auth/set-pin") {
-      if (!isRequestAuthenticated(req)) {
+      if (!isRequestAuthenticated(req, engine)) {
         return sendJson(res, 401, { error: "PIN required", pinRequired: true });
       }
       const body = await readJsonBody<{ newPin?: string; currentPin?: string }>(req);
-      const st = getActivePinState();
+      const st = getActivePinState(engine);
       if (st.required) {
-        if (!body.currentPin?.trim() || !verifySubmittedPin(body.currentPin.trim())) {
+        if (!body.currentPin?.trim() || !verifySubmittedPin(engine, body.currentPin.trim())) {
           return sendJson(res, 403, { error: "Purana PIN galat hai." });
         }
       }
@@ -296,19 +452,19 @@ export async function handleDealBrainRequest(
       const secureAttr = isVercel ? "; Secure" : "";
       if (!newPin) {
         engine.setAppPinHash(null);
-        await flushSupabaseIfDirty();
+        await flushSupabaseIfDirty(activeWs);
         res.writeHead(200, {
           "Content-Type": "application/json; charset=utf-8",
           "Set-Cookie": `db_auth=open; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=0`,
         });
-        return res.end(JSON.stringify({ ok: true, pinRequired: Boolean(envAccessPin), message: "App PIN hata diya gaya." }));
+        return res.end(JSON.stringify({ ok: true, pinRequired: Boolean(envAccessPin && !saasPhone), message: "App PIN hata diya gaya." }));
       }
       if (!/^\d{4,8}$/.test(newPin)) {
         return sendJson(res, 400, { error: "PIN 4 se 8 digits (sirf numbers) ka hona chahiye." });
       }
       const hashed = hashPin(newPin);
       engine.setAppPinHash(hashed);
-      await flushSupabaseIfDirty();
+      await flushSupabaseIfDirty(activeWs);
       const token = signAuthCookie(hashed);
       res.writeHead(200, {
         "Content-Type": "application/json; charset=utf-8",
@@ -334,7 +490,7 @@ export async function handleDealBrainRequest(
       const otp = String(randomInt(100000, 999999));
       const expiresAtIso = new Date(Date.now() + 10 * 60_000).toISOString();
       engine.setPinResetOtp({ otpHash: hashPin(otp), expiresAtIso, attempts: 0 });
-      await flushSupabaseIfDirty();
+      await flushSupabaseIfDirty(activeWs);
 
       const msg = `🔐 *DealBrain PIN Reset OTP*\n\nAapka 6-digit OTP hai: *${otp}*\nYe 10 minute ke liye valid hai.\n\nAgar aapne request nahi ki toh ignore karein.`;
       const sendRes = await sendWhatsAppTextMessage({ to: cfg.reportPhone, text: msg });
@@ -369,24 +525,24 @@ export async function handleDealBrainRequest(
       }
       if (Date.now() > new Date(record.expiresAtIso).getTime()) {
         engine.setPinResetOtp(null);
-        await flushSupabaseIfDirty();
+        await flushSupabaseIfDirty(activeWs);
         return sendJson(res, 400, { error: "OTP expire ho gaya. Naya OTP mangwayein." });
       }
       if (record.attempts >= 5) {
         engine.setPinResetOtp(null);
-        await flushSupabaseIfDirty();
+        await flushSupabaseIfDirty(activeWs);
         return sendJson(res, 429, { error: "Bahut zyada galat tries. Naya OTP mangwayein." });
       }
 
       if (!verifyPinHash(otp, record.otpHash)) {
         engine.setPinResetOtp({ ...record, attempts: record.attempts + 1 });
-        await flushSupabaseIfDirty();
+        await flushSupabaseIfDirty(activeWs);
         return sendJson(res, 401, { error: "Galat OTP. Dubara check karein." });
       }
 
       const hashed = hashPin(newPin);
       engine.setAppPinHash(hashed);
-      await flushSupabaseIfDirty();
+      await flushSupabaseIfDirty(activeWs);
       const secureAttr = isVercel ? "; Secure" : "";
       const token = signAuthCookie(hashed);
       res.writeHead(200, {
@@ -404,19 +560,25 @@ export async function handleDealBrainRequest(
       return res.end(JSON.stringify({ ok: true }));
     }
 
-    // Protect all private data routes when DEAL_BRAIN_PIN is configured (keep Meta Webhook & static PWA public)
+    // Protect all private data routes when PIN is configured (keep Meta Webhook, SaaS login & static PWA public)
     const isPublicRoute =
       pathname === "/" ||
       pathname === "/index.html" ||
       pathname === "/welcome" ||
       pathname === "/welcome.html" ||
+      pathname === "/login" ||
+      pathname === "/login.html" ||
       pathname === "/pro" ||
       pathname === "/pro.html" ||
       pathname === "/manifest.json" ||
       pathname === "/sw.js" ||
       pathname === "/icon.svg" ||
-      pathname === "/api/webhook/whatsapp";
-    if (!isPublicRoute && !isRequestAuthenticated(req)) {
+      pathname === "/api/webhook/whatsapp" ||
+      pathname === "/api/saas/request-otp" ||
+      pathname === "/api/saas/verify-otp" ||
+      pathname === "/api/saas/me" ||
+      pathname === "/api/saas/logout";
+    if (!isPublicRoute && !isRequestAuthenticated(req, engine)) {
       return sendJson(res, 401, { error: "PIN required", pinRequired: true });
     }
 
@@ -1067,6 +1229,14 @@ export async function handleDealBrainRequest(
       return res.end(fs.readFileSync(path.join(publicDir, "icon.svg"), "utf8"));
     }
 
+    // Serve WhatsApp OTP Broker Login Page
+    if (req.method === "GET" && (pathname === "/login" || pathname === "/login.html")) {
+      const loginPath = path.join(publicDir, "login.html");
+      const html = fs.readFileSync(loginPath, "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(html);
+    }
+
     // Serve Landing & Pricing Page
     if (req.method === "GET" && (pathname === "/welcome" || pathname === "/welcome.html")) {
       const welcomePath = path.join(publicDir, "welcome.html");
@@ -1096,6 +1266,6 @@ export async function handleDealBrainRequest(
     const message = err instanceof Error ? err.message : String(err);
     return sendJson(res, 400, { error: message });
   } finally {
-    await flushSupabaseIfDirty();
+    await flushSupabaseIfDirty(activeWs);
   }
 }

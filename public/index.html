@@ -1331,6 +1331,11 @@
           <div style="min-width:0; flex:1;">
             <div class="section-title" id="profNameHeading">Broker</div>
             <div class="muted" id="profSubText">DealBrain • Smart WhatsApp Memory</div>
+            <div id="saasBadgeRow" style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-top:7px;">
+              <span class="agent-badge" id="saasPlanBadge">Private Workspace</span>
+              <a href="/login" class="btn btn-soft btn-sm" id="saasLoginLink" style="padding:4px 10px; font-size:11.5px;">📲 WhatsApp OTP Login</a>
+              <button class="btn btn-danger btn-sm" id="saasLogoutBtn" style="display:none; padding:4px 10px; font-size:11.5px;" onclick="logoutSaas()">Logout</button>
+            </div>
           </div>
           <button class="btn btn-sm" onclick="toggleLang()" id="profLangBtn">Switch Language</button>
         </div>
@@ -2061,6 +2066,7 @@
         }
         closeModal('pinModal');
         updatePinUi(Boolean(health.pinRequired));
+        updateSaasUi(health.saasUser || null);
 
         const res = await fetch('/api/state');
         const state = await res.json();
@@ -2993,6 +2999,42 @@
       } else {
         showToast(data.error || 'PIN remove nahi hua.');
       }
+    }
+
+    function updateSaasUi(user) {
+      const badge = document.getElementById('saasPlanBadge');
+      const loginLink = document.getElementById('saasLoginLink');
+      const logoutBtn = document.getElementById('saasLogoutBtn');
+      const subEl = document.getElementById('profSubText');
+      if (!badge || !loginLink || !logoutBtn) return;
+
+      if (user) {
+        const msLeft = new Date(user.trialEndsAtIso).getTime() - Date.now();
+        const daysLeft = Math.max(0, Math.ceil(msLeft / 86_400_000));
+        badge.textContent = user.plan === 'TRIAL'
+          ? `🎁 Trial • ${daysLeft}d left`
+          : `✓ ${user.plan} Plan`;
+        badge.style.background = 'var(--brand-soft)';
+        badge.style.color = 'var(--brand-hover)';
+        badge.style.borderColor = 'var(--brand-border)';
+        if (subEl) subEl.textContent = `${user.phoneMasked || ''} • Isolated Workspace`;
+        loginLink.style.display = 'none';
+        logoutBtn.style.display = 'inline-flex';
+      } else {
+        badge.textContent = 'Default Workspace';
+        badge.style.background = '#eef2ff';
+        badge.style.color = '#4338ca';
+        badge.style.borderColor = '#c7d2fe';
+        if (subEl) subEl.textContent = 'DealBrain • Smart WhatsApp Memory';
+        loginLink.style.display = 'inline-flex';
+        logoutBtn.style.display = 'none';
+      }
+    }
+
+    async function logoutSaas() {
+      await fetch('/api/saas/logout', { method: 'POST' });
+      showToast('Logged out successfully.');
+      window.location.href = '/login';
     }
 
     async function lockAppNow() {

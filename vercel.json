@@ -4,6 +4,7 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index?__path=/api/$1" },
     { "source": "/share-target", "destination": "/api/index?__path=/share-target" },
+    { "source": "/login", "destination": "/login.html" },
     { "source": "/welcome", "destination": "/welcome.html" },
     { "source": "/pro", "destination": "/pro.html" }
   ],

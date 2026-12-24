@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="google" content="notranslate" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#008069" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <title>DealBrain — Broker Login (WhatsApp OTP)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f4f7f8;
+      --surface: #fff;
+      --border: #e4e9ef;
+      --text: #0b1220;
+      --muted: #64748b;
+      --brand: #008069;
+      --brand-hover: #006654;
+      --brand-soft: #e6f5f0;
+      --brand-border: #a3d7c9;
+      --hot: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(760px 420px at 50% -10%, rgba(0, 168, 132, 0.14), transparent 62%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 30px 26px;
+      width: 100%;
+      max-width: 410px;
+      box-shadow: 0 22px 54px -18px rgba(11, 18, 32, 0.16);
+      display: grid;
+      gap: 16px;
+    }
+    .mark {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #00a884, #006654);
+      color: #fff;
+      font-size: 25px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 24px rgba(0, 128, 105, 0.28);
+    }
+    h1 {
+      font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: -0.025em;
+    }
+    .sub { text-align: center; font-size: 13.5px; color: var(--muted); margin-top: -10px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    .field input {
+      width: 100%;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 16px;
+      font-family: inherit;
+      outline: none;
+    }
+    .field input:focus { border-color: var(--brand); box-shadow: 0 0 0 4px rgba(0, 128, 105, 0.12); }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 14.5px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      background: var(--brand);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(0, 128, 105, 0.22);
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: var(--brand-hover); transform: translateY(-1px); }
+    .btn-ghost { background: transparent; color: var(--muted); box-shadow: none; font-size: 13px; padding: 6px; }
+    .status { font-size: 12.5px; text-align: center; min-height: 18px; }
+    .foot { text-align: center; font-size: 12px; color: var(--muted); }
+    .foot a { color: var(--brand); font-weight: 600; text-decoration: none; }
+    .trial-pill {
+      background: var(--brand-soft);
+      border: 1px solid var(--brand-border);
+      color: var(--brand-hover);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: center;
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="mark">🧠</div>
+    <h1>DealBrain Broker Login</h1>
+    <p class="sub">Apna private workspace banaayein — password ki zaroorat nahi.</p>
+    <div class="trial-pill">🎁 7-Day Free Trial • Zero Credit Card</div>
+
+    <div id="stepPhone" style="display:grid; gap:12px;">
+      <div class="field">
+        <label>Aapka Naam</label>
+        <input id="nameInput" type="text" placeholder="Jaise: Rajesh Sharma" />
+      </div>
+      <div class="field">
+        <label>WhatsApp Number</label>
+        <input id="phoneInput" type="tel" inputmode="numeric" placeholder="98xxxxxxxx ya +9198xxxxxxxx" />
+      </div>
+      <button class="btn" onclick="sendOtp()">📲 Send WhatsApp OTP</button>
+    </div>
+
+    <div id="stepOtp" style="display:none; gap:12px;">
+      <div class="field">
+        <label>6-Digit WhatsApp OTP</label>
+        <input id="otpInput" type="text" inputmode="numeric" maxlength="6" placeholder="123456" style="text-align:center; font-size:20px; letter-spacing:0.25em;" />
+      </div>
+      <button class="btn" onclick="verifyOtp()">✓ Verify &amp; Open My Workspace</button>
+      <button class="btn btn-ghost" onclick="backToPhone()">← Number badlein</button>
+    </div>
+
+    <div class="status" id="statusLine"></div>
+    <div class="foot">
+      <a href="/welcome">← Pricing &amp; Features</a> &nbsp;•&nbsp; <a href="/">Open App</a>
+    </div>
+  </div>
+
+  <script>
+    let currentPhone = '';
+
+    function setStatus(msg, isErr = false) {
+      const el = document.getElementById('statusLine');
+      el.style.color = isErr ? 'var(--hot)' : 'var(--brand-hover)';
+      el.textContent = msg;
+    }
+
+    async function sendOtp() {
+      const name = document.getElementById('nameInput').value.trim();
+      const phone = document.getElementById('phoneInput').value.trim();
+      if (!phone) return setStatus('WhatsApp number daalein.', true);
+      setStatus('WhatsApp par OTP bhej rahe hain...');
+      const res = await fetch('/api/saas/request-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, name }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        currentPhone = data.phone || phone;
+        document.getElementById('stepPhone').style.display = 'none';
+        document.getElementById('stepOtp').style.display = 'grid';
+        setStatus(data.message || 'OTP bhej diya gaya hai! ✅');
+      } else {
+        setStatus(data.error || 'OTP fail ho gaya.', true);
+      }
+    }
+
+    async function verifyOtp() {
+      const otp = document.getElementById('otpInput').value.trim();
+      const name = document.getElementById('nameInput').value.trim();
+      if (!/^\d{6}$/.test(otp)) return setStatus('6-digit OTP daalein.', true);
+      setStatus('Verify ho raha hai...');
+      const res = await fetch('/api/saas/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: currentPhone, otp, name }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setStatus('Workspace ready! Opening DealBrain...');
+        setTimeout(() => { window.location.href = '/'; }, 350);
+      } else {
+        setStatus(data.error || 'Galat OTP.', true);
+      }
+    }
+
+    function backToPhone() {
+      document.getElementById('stepOtp').style.display = 'none';
+      document.getElementById('stepPhone').style.display = 'grid';
+      setStatus('');
+    }
+  </script>
+</body>
+</html>
