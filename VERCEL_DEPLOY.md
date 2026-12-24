@@ -52,25 +52,25 @@ git push -u origin main
 ## Approved `whatapi.in` / Meta Templates (24-Hour Rule se Azaadi)
 Free-form WhatsApp messages sirf 24h customer window mein deliver hote hain. **OTP, Forgot PIN, aur Daily Morning/Night reports** ko 24/7 deliver karne ke liye `whatapi.in` → **Templates → Create Template** mein ye 3 templates submit karo (approval ke baad Vercel Env Vars mein names daal do — agar blank rahein to automatic free-form text fallback chalta hai):
 
-1. **OTP Template** (`WHATSAPP_OTP_TEMPLATE_NAME=dealbrain_otp`, Language: `en`, Category: `AUTHENTICATION` or `UTILITY`)
+1. **OTP Template** (`WHATSAPP_OTP_TEMPLATE_NAME=dealbrain_otp_auth`, Language: `en`, Category: `AUTHENTICATION`, Copy-Code Button: `true`)
    ```text
-   Your DealBrain verification OTP is {{1}}. It is valid for 10 minutes. Do not share this code with anyone.
+   *{{1}}* is your verification code. For your security, do not share this code.
    ```
-   *(Agar Meta Authentication template mein Copy-Code button laga hai to `WHATSAPP_OTP_TEMPLATE_HAS_BUTTON=true` set karein.)*
+   *(Meta `AUTHENTICATION` template mein Copy-Code URL button hota hai — `WHATSAPP_OTP_TEMPLATE_HAS_BUTTON=true` set karein. Approved ID: `6b2cf1643172006ea643752f`.)*
 
 2. **Morning Plan Template** (`WHATSAPP_MORNING_TEMPLATE_NAME=dealbrain_morning_plan`, Language: `en`, Category: `UTILITY`)
    ```text
-   DealBrain Morning Plan ({{1}}): Top HOT buyers — {{2}}. Summary: {{3}}. Open: {{4}}
+   DealBrain Morning Plan ({{1}}): Top HOT buyers — {{2}}. Summary: {{3}}. Open: {{4}} in DealBrain.
    ```
 
 3. **Night Summary Template** (`WHATSAPP_NIGHT_TEMPLATE_NAME=dealbrain_night_summary`, Language: `en`, Category: `UTILITY`)
    ```text
-   DealBrain Night Summary ({{1}}): {{2}}. Top call for tomorrow morning: {{3}}. Open: {{4}}
+   DealBrain Night Summary ({{1}}): {{2}}. Top call for tomorrow morning: {{3}}. Open: {{4}} in DealBrain.
    ```
 
 Vercel Environment Variables mein set karo:
 - `WHATSAPP_TEMPLATE_LANG=en`
-- `WHATSAPP_OTP_TEMPLATE_NAME=dealbrain_otp`
-- `WHATSAPP_OTP_TEMPLATE_HAS_BUTTON=false` *(ya `true` agar OTP button hai)*
+- `WHATSAPP_OTP_TEMPLATE_NAME=dealbrain_otp_auth`
+- `WHATSAPP_OTP_TEMPLATE_HAS_BUTTON=true`
 - `WHATSAPP_MORNING_TEMPLATE_NAME=dealbrain_morning_plan`
 - `WHATSAPP_NIGHT_TEMPLATE_NAME=dealbrain_night_summary`
