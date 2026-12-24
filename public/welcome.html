@@ -97,6 +97,48 @@
     .nav-links a:hover { color: var(--brand); }
     @media (max-width: 720px) { .nav-links { display: none; } }
 
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .lang-opt {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .lang-opt:hover { color: var(--text); }
+    .lang-opt.active {
+      background: #fff;
+      color: var(--brand);
+      box-shadow: 0 1px 3px rgba(11, 18, 32, 0.08);
+    }
+    @media (max-width: 480px) {
+      .nav-inner { padding: 11px 14px; gap: 8px; }
+      .brand { font-size: 15.5px; }
+      .lang-opt { padding: 5px 8px; font-size: 11px; }
+      .btn-sm { padding: 7px 11px; font-size: 12px; }
+    }
+
     .btn {
       display: inline-flex;
       align-items: center;
@@ -380,7 +422,13 @@
         <a href="#pricing">Pricing</a>
         <a href="#faq">FAQ</a>
       </nav>
-      <a href="/login" class="btn btn-primary btn-sm">Login / Trial →</a>
+      <div class="nav-right">
+        <div class="lang-switch" role="group" aria-label="Language switch">
+          <button class="lang-opt" id="langEn" type="button" onclick="setLang('en')">EN</button>
+          <button class="lang-opt active" id="langHi" type="button" onclick="setLang('hinglish')">Hinglish</button>
+        </div>
+        <a href="/login" class="btn btn-primary btn-sm" data-i18n="navCta">Login / Trial →</a>
+      </div>
     </div>
   </header>
 
@@ -389,17 +437,17 @@
     <!-- Hero -->
     <section class="hero">
       <div>
-        <div class="pill">🇮🇳 Built for Indian Real Estate Brokers</div>
-        <h1>Ek bhooli hui deal = <span>₹1 Lakh+ loss.</span> Ab kabhi nahi.</h1>
-        <p>
+        <div class="pill" data-i18n="heroPill">🇮🇳 Built for Indian Real Estate Brokers</div>
+        <h1 data-i18n-html="heroTitle">Ek bhooli hui deal = <span>₹1 Lakh+ loss.</span> Ab kabhi nahi.</h1>
+        <p data-i18n-html="heroSub">
           Purani 500 dead leads ko WhatsApp par khud jagao, har buyer ki baat AI se yaad rakho,
           aur roz <strong>subah 8:30 AM</strong> &amp; <strong>raat 9:00 PM</strong> seedha apne WhatsApp par action report paao.
         </p>
         <div class="cta-row">
-          <a href="/login" class="btn btn-primary">🚀 Start 7-Day Free Trial</a>
-          <a href="#how" class="btn">See How It Works</a>
+          <a href="/login" class="btn btn-primary" data-i18n="heroCta">🚀 Start 7-Day Free Trial</a>
+          <a href="#how" class="btn" data-i18n="heroSecondary">See How It Works</a>
         </div>
-        <div class="trust-note">✓ Zero app-ban risk (Official Cloud API) &nbsp;•&nbsp; ✓ Works on Phone &amp; Laptop &nbsp;•&nbsp; ✓ PIN Protected</div>
+        <div class="trust-note" data-i18n="heroTrust">✓ Zero app-ban risk (Official Cloud API) • ✓ Works on Phone &amp; Laptop • ✓ PIN Protected</div>
       </div>
 
       <!-- Live-style Phone Mockup -->
@@ -409,13 +457,13 @@
             <div class="brand-mark" style="width:30px; height:30px; font-size:15px;">🧠</div>
             <div>
               <div style="font-weight:800; font-size:13.5px;">DealBrain AI</div>
-              <div style="font-size:11px; color:var(--brand); font-weight:600;">● Daily 8:30 AM WhatsApp Brief</div>
+              <div style="font-size:11px; color:var(--brand); font-weight:600;" data-i18n="mockSub">● Daily 8:30 AM WhatsApp Brief</div>
             </div>
           </div>
           <span style="font-size:11px; color:var(--muted);">08:30</span>
         </div>
 
-        <div class="wa-card">
+        <div class="wa-card" data-i18n-html="mockMorning">
           <strong>☀️ DealBrain Morning Plan</strong><br/><br/>
           🔥 <strong>Aaj ke Top 3 HOT Buyers:</strong><br/>
           1. <strong>Sharma Ji</strong> — 5L token ready, Saturday final<br/>
@@ -424,7 +472,7 @@
           • Dead-Lead Replies: <strong>4 NEW 🔥</strong>
         </div>
 
-        <div class="wa-card-dark">
+        <div class="wa-card-dark" data-i18n-html="mockNight">
           <strong>🌙 9:00 PM Night Wrap:</strong><br/>
           Aaj 18 buyer msgs • 2 replies pending • Kal subah #1 call: <strong>Sharma Ji</strong>.
         </div>
@@ -433,146 +481,310 @@
 
     <!-- Features -->
     <section class="block" id="features">
-      <div class="eyebrow">Why Brokers Pay For DealBrain</div>
-      <h2 class="sec-title">Sirf diary nahi — aapka 24×7 AI Sales Assistant</h2>
-      <p class="sec-sub">Jo cheezein seedha site visits aur commission bachati hain, sirf wahi rakha hai.</p>
+      <div class="eyebrow" data-i18n="featEye">Why Brokers Pay For DealBrain</div>
+      <h2 class="sec-title" data-i18n="featTitle">Sirf diary nahi — aapka 24×7 AI Sales Assistant</h2>
+      <p class="sec-sub" data-i18n="featSub">Jo cheezein seedha site visits aur commission bachati hain, sirf wahi rakha hai.</p>
 
       <div class="grid-3">
         <div class="f-card">
           <div class="f-ico">🚀</div>
-          <h3>Dead-Lead Revival Engine</h3>
-          <p>Purani 100–500 Excel/CSV leads upload karo. Approved WhatsApp Utility Template se smart follow-up jaata hai — jo reply kare, turant HOT list mein!</p>
+          <h3 data-i18n="f1Title">Dead-Lead Revival Engine</h3>
+          <p data-i18n="f1Desc">Purani 100–500 Excel/CSV leads upload karo. Approved WhatsApp Utility Template se smart follow-up jaata hai — jo reply kare, turant HOT list mein!</p>
         </div>
         <div class="f-card">
           <div class="f-ico">☀️</div>
-          <h3>Morning &amp; Night Reports</h3>
-          <p>App kholne ki bhi zaroorat nahi. Roz subah <strong>8:30 AM</strong> Call Plan aur raat <strong>9:00 PM</strong> Night Summary seedha aapke WhatsApp par.</p>
+          <h3 data-i18n="f2Title">Morning &amp; Night Reports</h3>
+          <p data-i18n-html="f2Desc">App kholne ki bhi zaroorat nahi. Roz subah <strong>8:30 AM</strong> Call Plan aur raat <strong>9:00 PM</strong> Night Summary seedha aapke WhatsApp par.</p>
         </div>
         <div class="f-card">
           <div class="f-ico">🧠</div>
-          <h3>AI Chat Intelligence</h3>
-          <p>172 messages ki poori chat ho ya voice note — 5 second mein Hinglish summary, pending commitments aur ready-to-send WhatsApp reply!</p>
+          <h3 data-i18n="f3Title">AI Chat Intelligence</h3>
+          <p data-i18n="f3Desc">172 messages ki poori chat ho ya voice note — 5 second mein Hinglish summary, pending commitments aur ready-to-send WhatsApp reply!</p>
         </div>
       </div>
     </section>
 
     <!-- How It Works -->
     <section class="block" id="how">
-      <div class="eyebrow">3 Simple Steps</div>
-      <h2 class="sec-title">Shuru karne mein sirf 2 minute</h2>
-      <p class="sec-sub">Zero technical knowledge chahiye. Har screen mobile-first aur Hinglish/English dono mein hai.</p>
+      <div class="eyebrow" data-i18n="howEye">3 Simple Steps</div>
+      <h2 class="sec-title" data-i18n="howTitle">Shuru karne mein sirf 2 minute</h2>
+      <p class="sec-sub" data-i18n="howSub">Zero technical knowledge chahiye. Har screen mobile-first aur Hinglish/English dono mein hai.</p>
 
       <div class="grid-3">
         <div class="f-card">
           <div class="f-ico">1️⃣</div>
-          <h3>CSV ya Chat Daalo</h3>
-          <p>Apni purani CSV leads, WhatsApp export, call audio ya email drag &amp; drop karo — ya Official Cloud API webhook se live connect karo.</p>
+          <h3 data-i18n="s1Title">CSV ya Chat Daalo</h3>
+          <p data-i18n="s1Desc">Apni purani CSV leads, WhatsApp export, call audio ya email drag &amp; drop karo — ya Official Cloud API webhook se live connect karo.</p>
         </div>
         <div class="f-card">
           <div class="f-ico">2️⃣</div>
-          <h3>AI Filter &amp; Follow-Up</h3>
-          <p>DealBrain khud HOT buyers, silence alerts aur budget matches dhoondhta hai aur follow-up drafts taiyaar rakhta hai.</p>
+          <h3 data-i18n="s2Title">AI Filter &amp; Follow-Up</h3>
+          <p data-i18n="s2Desc">DealBrain khud HOT buyers, silence alerts aur budget matches dhoondhta hai aur follow-up drafts taiyaar rakhta hai.</p>
         </div>
         <div class="f-card">
           <div class="f-ico">3️⃣</div>
-          <h3>1-Tap Approve &amp; Close</h3>
-          <p>Sirf <strong>Approve &amp; WhatsApp</strong> dabao — site visits book karo aur koi deal haath se mat nikalne do.</p>
+          <h3 data-i18n="s3Title">1-Tap Approve &amp; Close</h3>
+          <p data-i18n-html="s3Desc">Sirf <strong>Approve &amp; WhatsApp</strong> dabao — site visits book karo aur koi deal haath se mat nikalne do.</p>
         </div>
       </div>
     </section>
 
     <!-- Pricing -->
     <section class="block" id="pricing">
-      <div class="eyebrow">Simple Pricing</div>
-      <h2 class="sec-title">Ek chai se sasta — 100× return</h2>
-      <p class="sec-sub">7 din free try karo. Pasand aaye toh continue karo, kabhi bhi cancel karo.</p>
+      <div class="eyebrow" data-i18n="priceEye">Simple Pricing</div>
+      <h2 class="sec-title" data-i18n="priceTitle">Ek chai se sasta — 100× return</h2>
+      <p class="sec-sub" data-i18n="priceSub">7 din free try karo. Pasand aaye toh continue karo, kabhi bhi cancel karo.</p>
 
       <div class="grid-3">
         <div class="p-card">
           <h3>Solo Broker</h3>
           <div class="price">₹499 <span>/ month</span></div>
-          <p class="muted" style="font-size:13px;">Akele kaam karne wale brokers ke liye.</p>
+          <p class="muted" style="font-size:13px;" data-i18n="p1Sub">Akele kaam karne wale brokers ke liye.</p>
           <ul class="p-list">
-            <li>WhatsApp, Call &amp; Email Memory</li>
-            <li>Smart Hinglish Search + Call List</li>
-            <li>Post-Visit Voice Note &amp; Reminders</li>
-            <li>App Lock PIN + WhatsApp OTP Reset</li>
+            <li data-i18n="p1i1">WhatsApp, Call &amp; Email Memory</li>
+            <li data-i18n="p1i2">Smart Hinglish Search + Call List</li>
+            <li data-i18n="p1i3">Post-Visit Voice Note &amp; Reminders</li>
+            <li data-i18n="p1i4">App Lock PIN + WhatsApp OTP Reset</li>
           </ul>
-          <a href="/login" class="btn" style="margin-top:8px;">Try 7 Days Free</a>
+          <a href="/login" class="btn" style="margin-top:8px;" data-i18n="p1Btn">Try 7 Days Free</a>
         </div>
 
         <div class="p-card popular">
-          <div class="pop-badge">Most Popular</div>
+          <div class="pop-badge" data-i18n="popBadge">Most Popular</div>
           <h3>Pro AI Agent</h3>
           <div class="price">₹1,499 <span>/ month</span></div>
-          <p class="muted" style="font-size:13px;">Har roz extra site visits &amp; full automation.</p>
+          <p class="muted" style="font-size:13px;" data-i18n="p2Sub">Har roz extra site visits &amp; full automation.</p>
           <ul class="p-list">
-            <li>Everything in Solo Broker</li>
-            <li>Dead-Lead Revival Engine (CSV → WA)</li>
-            <li>Official WhatsApp Cloud API Auto-Sync</li>
-            <li>Daily 8:30 AM &amp; 9:00 PM WA Reports</li>
-            <li>Deep AI Chat Summary &amp; Reply Drafts</li>
+            <li data-i18n="p2i1">Everything in Solo Broker</li>
+            <li data-i18n="p2i2">Dead-Lead Revival Engine (CSV → WA)</li>
+            <li data-i18n="p2i3">Official WhatsApp Cloud API Auto-Sync</li>
+            <li data-i18n="p2i4">Daily 8:30 AM &amp; 9:00 PM WA Reports</li>
+            <li data-i18n="p2i5">Deep AI Chat Summary &amp; Reply Drafts</li>
           </ul>
-          <a href="/login" class="btn btn-primary" style="margin-top:8px;">Start Free Trial →</a>
+          <a href="/login" class="btn btn-primary" style="margin-top:8px;" data-i18n="p2Btn">Start Free Trial →</a>
         </div>
 
         <div class="p-card">
           <h3>Agency / Builder</h3>
           <div class="price">₹4,999 <span>/ month</span></div>
-          <p class="muted" style="font-size:13px;">Teams, channel partners &amp; builders ke liye.</p>
+          <p class="muted" style="font-size:13px;" data-i18n="p3Sub">Teams, channel partners &amp; builders ke liye.</p>
           <ul class="p-list">
-            <li>Done-For-You Cloud API &amp; Template Setup</li>
-            <li>CRM Leak Audit &amp; Executive Alerts</li>
-            <li>Custom Workspace &amp; Onboarding</li>
-            <li>Priority WhatsApp Support</li>
+            <li data-i18n="p3i1">Done-For-You Cloud API &amp; Template Setup</li>
+            <li data-i18n="p3i2">CRM Leak Audit &amp; Executive Alerts</li>
+            <li data-i18n="p3i3">Custom Workspace &amp; Onboarding</li>
+            <li data-i18n="p3i4">Priority WhatsApp Support</li>
           </ul>
-          <a href="/login" class="btn" style="margin-top:8px;">Book Setup Demo</a>
+          <a href="/login" class="btn" style="margin-top:8px;" data-i18n="p3Btn">Book Setup Demo</a>
         </div>
       </div>
 
-      <div class="roi-banner">
+      <div class="roi-banner" data-i18n-html="roiBanner">
         💡 Math simple hai: 1 normal ₹80 Lakh flat deal = <strong>₹80,000+ brokerage</strong>. Sirf 1 bachi hui deal = <strong>50+ mahine ka Pro plan FREE!</strong>
       </div>
     </section>
 
     <!-- FAQ -->
     <section class="block" id="faq">
-      <div class="eyebrow">Questions</div>
-      <h2 class="sec-title">Common Doubts</h2>
+      <div class="eyebrow" data-i18n="faqEye">Questions</div>
+      <h2 class="sec-title" data-i18n="faqTitle">Common Doubts</h2>
       <div class="faq-grid">
         <div class="faq">
-          <h4>Kya mera WhatsApp number ban hone ka risk hai?</h4>
-          <p>Bilkul nahi! DealBrain official Meta WhatsApp Business Cloud API (e.g. <code>whatapi.in</code>) aur safe <code>wa.me</code> links use karta hai — koi unofficial scraping bot nahi.</p>
+          <h4 data-i18n="q1">Kya mera WhatsApp number ban hone ka risk hai?</h4>
+          <p data-i18n-html="a1">Bilkul nahi! DealBrain official Meta WhatsApp Business Cloud API (e.g. <code>whatapi.in</code>) aur safe <code>wa.me</code> links use karta hai — koi unofficial scraping bot nahi.</p>
         </div>
         <div class="faq">
-          <h4>Meta message cost kitna aata hai?</h4>
-          <p>Incoming buyer messages 100% FREE hain. 24h ke andar first 1,000 replies/month FREE. Approved Utility follow-up template sirf ~₹0.115/msg (+GST).</p>
+          <h4 data-i18n="q2">Meta message cost kitna aata hai?</h4>
+          <p data-i18n="a2">Incoming buyer messages 100% FREE hain. 24h ke andar first 1,000 replies/month FREE. Approved Utility follow-up template sirf ~₹0.115/msg (+GST).</p>
         </div>
         <div class="faq">
-          <h4>Kya mera customer data private rahega?</h4>
-          <p>Haan! Data Supabase Postgres (RLS enabled) mein safe rehta hai, Aadhaar/PAN/bank numbers auto-mask hote hain, aur aap Profile se 4–8 digit App Lock PIN laga sakte hain.</p>
+          <h4 data-i18n="q3">Kya mera customer data private rahega?</h4>
+          <p data-i18n="a3">Haan! Data Supabase Postgres (RLS enabled) mein safe rehta hai, Aadhaar/PAN/bank numbers auto-mask hote hain, aur aap Profile se 4–8 digit App Lock PIN laga sakte hain.</p>
         </div>
         <div class="faq">
-          <h4>Kya mujhe laptop rakhna zaroori hai?</h4>
-          <p>Bilkul nahi! DealBrain phone ke liye bana hai — Chrome se Install karke home screen par app ki tarah use karein.</p>
+          <h4 data-i18n="q4">Kya mujhe laptop rakhna zaroori hai?</h4>
+          <p data-i18n="a4">Bilkul nahi! DealBrain phone ke liye bana hai — Chrome se Install karke home screen par app ki tarah use karein.</p>
         </div>
       </div>
     </section>
 
     <!-- Final CTA -->
     <div class="cta-box">
-      <h2>Apni purani leads ko aaj hi deals mein badlo.</h2>
-      <p>7-day free trial • Setup in 2 minutes • No credit card required</p>
-      <a href="/login" class="btn">🚀 Start 7-Day Free Trial</a>
+      <h2 data-i18n="ctaTitle">Apni purani leads ko aaj hi deals mein badlo.</h2>
+      <p data-i18n="ctaSub">7-day free trial • Setup in 2 minutes • No credit card required</p>
+      <a href="/login" class="btn" data-i18n="ctaBtn">🚀 Start 7-Day Free Trial</a>
     </div>
 
   </main>
 
   <footer>
-    <div class="wrap">
+    <div class="wrap" data-i18n-html="footerText">
       <strong>DealBrain</strong> — Broker ki WhatsApp Yaaddasht &amp; AI Sales Agent &nbsp;•&nbsp; Made for Indian Real Estate 🇮🇳
     </div>
   </footer>
+
+  <script>
+    const COPY = {
+      hinglish: {
+        navCta: 'Login / Trial →',
+        heroPill: '🇮🇳 Built for Indian Real Estate Brokers',
+        heroTitle: 'Ek bhooli hui deal = <span>₹1 Lakh+ loss.</span> Ab kabhi nahi.',
+        heroSub: 'Purani 500 dead leads ko WhatsApp par khud jagao, har buyer ki baat AI se yaad rakho, aur roz <strong>subah 8:30 AM</strong> &amp; <strong>raat 9:00 PM</strong> seedha apne WhatsApp par action report paao.',
+        heroCta: '🚀 Start 7-Day Free Trial',
+        heroSecondary: 'Kaise Kaam Karta Hai',
+        heroTrust: '✓ Zero app-ban risk (Official Cloud API) • ✓ Phone & Laptop ready • ✓ PIN Protected',
+        mockSub: '● Daily 8:30 AM WhatsApp Brief',
+        mockMorning: '<strong>☀️ DealBrain Morning Plan</strong><br/><br/>🔥 <strong>Aaj ke Top 3 HOT Buyers:</strong><br/>1. <strong>Sharma Ji</strong> — 5L token ready, Saturday final<br/>2. <strong>Neha Kapoor</strong> — 9 din se chup, aaj call karo<br/>3. <strong>Gupta Ji</strong> — 2 naye flats budget mein mile<br/><br/>• Dead-Lead Replies: <strong>4 NEW 🔥</strong>',
+        mockNight: '<strong>🌙 9:00 PM Night Wrap:</strong><br/>Aaj 18 buyer msgs • 2 replies pending • Kal subah #1 call: <strong>Sharma Ji</strong>.',
+        featEye: 'Kyun Brokers DealBrain Lete Hain',
+        featTitle: 'Sirf diary nahi — aapka 24×7 AI Sales Assistant',
+        featSub: 'Jo cheezein seedha site visits aur commission bachati hain, sirf wahi rakha hai.',
+        f1Title: 'Dead-Lead Revival Engine',
+        f1Desc: 'Purani 100–500 Excel/CSV leads upload karo. Approved WhatsApp Utility Template se smart follow-up jaata hai — jo reply kare, turant HOT list mein!',
+        f2Title: 'Morning & Night Reports',
+        f2Desc: 'App kholne ki bhi zaroorat nahi. Roz subah <strong>8:30 AM</strong> Call Plan aur raat <strong>9:00 PM</strong> Night Summary seedha aapke WhatsApp par.',
+        f3Title: 'AI Chat Intelligence',
+        f3Desc: '172 messages ki poori chat ho ya voice note — 5 second mein Hinglish summary, pending commitments aur ready-to-send WhatsApp reply!',
+        howEye: '3 Simple Steps',
+        howTitle: 'Shuru karne mein sirf 2 minute',
+        howSub: 'Zero technical knowledge chahiye. Har screen mobile-first aur Hinglish/English dono mein hai.',
+        s1Title: 'CSV ya Chat Daalo',
+        s1Desc: 'Apni purani CSV leads, WhatsApp export, call audio ya email drag & drop karo — ya Official Cloud API webhook se live connect karo.',
+        s2Title: 'AI Filter & Follow-Up',
+        s2Desc: 'DealBrain khud HOT buyers, silence alerts aur budget matches dhoondhta hai aur follow-up drafts taiyaar rakhta hai.',
+        s3Title: '1-Tap Approve & Close',
+        s3Desc: 'Sirf <strong>Approve &amp; WhatsApp</strong> dabao — site visits book karo aur koi deal haath se mat nikalne do.',
+        priceEye: 'Simple Pricing',
+        priceTitle: 'Ek chai se sasta — 100× return',
+        priceSub: '7 din free try karo. Pasand aaye toh continue karo, kabhi bhi cancel karo.',
+        p1Sub: 'Akele kaam karne wale brokers ke liye.',
+        p1i1: 'WhatsApp, Call & Email Memory',
+        p1i2: 'Smart Hinglish Search + Call List',
+        p1i3: 'Post-Visit Voice Note & Reminders',
+        p1i4: 'App Lock PIN + WhatsApp OTP Reset',
+        p1Btn: 'Try 7 Days Free',
+        popBadge: 'Most Popular',
+        p2Sub: 'Har roz extra site visits & full automation.',
+        p2i1: 'Everything in Solo Broker',
+        p2i2: 'Dead-Lead Revival Engine (CSV → WA)',
+        p2i3: 'Official WhatsApp Cloud API Auto-Sync',
+        p2i4: 'Daily 8:30 AM & 9:00 PM WA Reports',
+        p2i5: 'Deep AI Chat Summary & Reply Drafts',
+        p2Btn: 'Start Free Trial →',
+        p3Sub: 'Teams, channel partners & builders ke liye.',
+        p3i1: 'Done-For-You Cloud API & Template Setup',
+        p3i2: 'CRM Leak Audit & Executive Alerts',
+        p3i3: 'Custom Workspace & Onboarding',
+        p3i4: 'Priority WhatsApp Support',
+        p3Btn: 'Book Setup Demo',
+        roiBanner: '💡 Math simple hai: 1 normal ₹80 Lakh flat deal = <strong>₹80,000+ brokerage</strong>. Sirf 1 bachi hui deal = <strong>50+ mahine ka Pro plan FREE!</strong>',
+        faqEye: 'Questions',
+        faqTitle: 'Common Doubts',
+        q1: 'Kya mera WhatsApp number ban hone ka risk hai?',
+        a1: 'Bilkul nahi! DealBrain official Meta WhatsApp Business Cloud API (e.g. <code>whatapi.in</code>) aur safe <code>wa.me</code> links use karta hai — koi unofficial scraping bot nahi.',
+        q2: 'Meta message cost kitna aata hai?',
+        a2: 'Incoming buyer messages 100% FREE hain. 24h ke andar first 1,000 replies/month FREE. Approved Utility follow-up template sirf ~₹0.115/msg (+GST).',
+        q3: 'Kya mera customer data private rahega?',
+        a3: 'Haan! Data Supabase Postgres (RLS enabled) mein safe rehta hai, Aadhaar/PAN/bank numbers auto-mask hote hain, aur aap Profile se 4–8 digit App Lock PIN laga sakte hain.',
+        q4: 'Kya mujhe laptop rakhna zaroori hai?',
+        a4: 'Bilkul nahi! DealBrain phone ke liye bana hai — Chrome se Install karke home screen par app ki tarah use karein.',
+        ctaTitle: 'Apni purani leads ko aaj hi deals mein badlo.',
+        ctaSub: '7-day free trial • Setup in 2 minutes • No credit card required',
+        ctaBtn: '🚀 Start 7-Day Free Trial',
+        footerText: '<strong>DealBrain</strong> — Broker ki WhatsApp Yaaddasht &amp; AI Sales Agent &nbsp;•&nbsp; Made for Indian Real Estate 🇮🇳',
+      },
+      en: {
+        navCta: 'Login / Trial →',
+        heroPill: '🇮🇳 Built for Indian Real Estate Brokers',
+        heroTitle: 'One forgotten deal = <span>₹1 Lakh+ lost.</span> Never again.',
+        heroSub: 'Revive 500+ cold leads automatically on WhatsApp, remember every buyer conversation with AI, and get daily <strong>8:30 AM</strong> &amp; <strong>9:00 PM</strong> action reports right on WhatsApp.',
+        heroCta: '🚀 Start 7-Day Free Trial',
+        heroSecondary: 'See How It Works',
+        heroTrust: '✓ Zero ban risk (Official Cloud API) • ✓ Works on Phone & Laptop • ✓ PIN Protected',
+        mockSub: '● Daily 8:30 AM WhatsApp Brief',
+        mockMorning: '<strong>☀️ DealBrain Morning Plan</strong><br/><br/>🔥 <strong>Top 3 HOT Buyers Today:</strong><br/>1. <strong>Sharma Ji</strong> — ₹5L token ready, Saturday close<br/>2. <strong>Neha Kapoor</strong> — Quiet for 9 days, call today<br/>3. <strong>Gupta Ji</strong> — 2 new flats match his budget<br/><br/>• Dead-Lead Replies: <strong>4 NEW 🔥</strong>',
+        mockNight: '<strong>🌙 9:00 PM Night Wrap:</strong><br/>18 buyer messages today • 2 replies pending • #1 call tomorrow: <strong>Sharma Ji</strong>.',
+        featEye: 'Why Brokers Pay For DealBrain',
+        featTitle: 'Not just a diary — your 24×7 AI Sales Assistant',
+        featSub: 'Focused strictly on what brings more site visits and protects your brokerage.',
+        f1Title: 'Dead-Lead Revival Engine',
+        f1Desc: 'Upload 100–500 old Excel/CSV leads. Send smart follow-ups via approved WhatsApp Utility Templates — anyone who replies jumps straight to your HOT list.',
+        f2Title: 'Morning & Night Reports',
+        f2Desc: 'No need to even open the app. Receive your <strong>8:30 AM</strong> Call Plan and <strong>9:00 PM</strong> Night Summary directly on WhatsApp.',
+        f3Title: 'AI Chat Intelligence',
+        f3Desc: 'From a 172-message chat or quick voice note — get an instant summary, pending commitments, and a ready-to-send WhatsApp reply in 5 seconds.',
+        howEye: '3 Simple Steps',
+        howTitle: 'Go live in just 2 minutes',
+        howSub: 'Zero technical setup required. Every screen is mobile-first and works in English & Hinglish.',
+        s1Title: 'Add CSV Leads or Chats',
+        s1Desc: 'Drag & drop old CSV leads, WhatsApp exports, call recordings, or emails — or connect the Official Cloud API webhook for live sync.',
+        s2Title: 'AI Prioritizes & Drafts',
+        s2Desc: 'DealBrain automatically spots HOT buyers, silence alerts, and budget matches, then prepares personalized follow-up drafts.',
+        s3Title: '1-Tap Approve & Close',
+        s3Desc: 'Just tap <strong>Approve &amp; WhatsApp</strong> — book more site visits and never lose a ready buyer again.',
+        priceEye: 'Simple Pricing',
+        priceTitle: 'Costs less than tea — delivers 100× ROI',
+        priceSub: 'Try free for 7 days. Continue only if it brings you deals — cancel anytime.',
+        p1Sub: 'For independent solo brokers.',
+        p1i1: 'WhatsApp, Call & Email Memory',
+        p1i2: 'Smart Search + Priority Call List',
+        p1i3: 'Post-Visit Voice Notes & Reminders',
+        p1i4: 'App Lock PIN + WhatsApp OTP Reset',
+        p1Btn: 'Try 7 Days Free',
+        popBadge: 'Most Popular',
+        p2Sub: 'Daily extra site visits & full automation.',
+        p2i1: 'Everything in Solo Broker',
+        p2i2: 'Dead-Lead Revival Engine (CSV → WA)',
+        p2i3: 'Official WhatsApp Cloud API Auto-Sync',
+        p2i4: 'Daily 8:30 AM & 9:00 PM WA Reports',
+        p2i5: 'Deep AI Chat Summary & Reply Drafts',
+        p2Btn: 'Start Free Trial →',
+        p3Sub: 'For teams, channel partners & builders.',
+        p3i1: 'Done-For-You Cloud API & Template Setup',
+        p3i2: 'CRM Leak Audit & Executive Alerts',
+        p3i3: 'Custom Workspace & Onboarding',
+        p3i4: 'Priority WhatsApp Support',
+        p3Btn: 'Book Setup Demo',
+        roiBanner: '💡 Simple math: 1 standard ₹80 Lakh flat deal = <strong>₹80,000+ brokerage</strong>. Saving just 1 deal covers <strong>50+ months of Pro FREE!</strong>',
+        faqEye: 'Questions',
+        faqTitle: 'Frequently Asked Questions',
+        q1: 'Is there any risk of my WhatsApp number getting banned?',
+        a1: 'Not at all. DealBrain uses the official Meta WhatsApp Business Cloud API (e.g. <code>whatapi.in</code>) and safe <code>wa.me</code> links — never unofficial scraping bots.',
+        q2: 'How much does Meta charge per message?',
+        a2: 'All incoming buyer messages are 100% FREE. The first 1,000 service replies/month inside 24h are FREE. Approved Utility follow-up templates cost ~₹0.115/msg (+GST).',
+        q3: 'Will my customer data stay private?',
+        a3: 'Yes. Data is stored in Supabase Postgres with RLS enabled, sensitive Aadhaar/PAN/bank numbers are auto-masked, and each broker can lock their workspace with a 4–8 digit PIN.',
+        q4: 'Do I need a laptop to use DealBrain?',
+        a4: 'No. DealBrain is built mobile-first — install it from Chrome to your home screen and use it like a native app on the go.',
+        ctaTitle: 'Turn your old leads into closed deals today.',
+        ctaSub: '7-day free trial • Setup in 2 minutes • No credit card required',
+        ctaBtn: '🚀 Start 7-Day Free Trial',
+        footerText: '<strong>DealBrain</strong> — AI WhatsApp Memory &amp; Sales Agent &nbsp;•&nbsp; Made for Indian Real Estate 🇮🇳',
+      },
+    };
+
+    function setLang(lang) {
+      const target = lang === 'en' ? 'en' : 'hinglish';
+      localStorage.setItem('db_ui_lang', target);
+      const dict = COPY[target];
+      document.documentElement.lang = target === 'en' ? 'en' : 'hi';
+      document.getElementById('langEn').classList.toggle('active', target === 'en');
+      document.getElementById('langHi').classList.toggle('active', target === 'hinglish');
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+        const key = el.getAttribute('data-i18n-html');
+        if (dict[key]) el.innerHTML = dict[key];
+      });
+    }
+
+    const qLang = new URLSearchParams(window.location.search).get('lang');
+    const initialLang = qLang === 'en' || qLang === 'hinglish'
+      ? qLang
+      : (localStorage.getItem('db_ui_lang') || 'hinglish');
+    setLang(initialLang);
+  </script>
 
 </body>
 </html>
