@@ -2209,6 +2209,45 @@ export class DealBrainEngine {
     return lines.join("\n");
   }
 
+  public getMorningTemplateParams(appUrl = "https://dealbrain-six.vercel.app"): string[] {
+    const briefing = this.getDailyBriefing();
+    const actions = this.getAgentActions();
+    const pendingRems = this.data.reminders.filter((r) => r.status === "PENDING").length;
+    const topHot = briefing.hotBuyers.slice(0, 3);
+    const dateLabel = new Date().toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    });
+    const topSummary =
+      topHot.length > 0
+        ? topHot.map((b, i) => `${i + 1}. ${b.buyerName} (${b.callReason})`).join(" | ")
+        : "No urgent HOT buyers pending";
+    const countsSummary = `Silence: ${briefing.silenceAlerts.length} | Reminders: ${pendingRems} | Tasks: ${actions.pendingCount}`;
+    return [dateLabel, topSummary, countsSummary, appUrl];
+  }
+
+  public getNightTemplateParams(appUrl = "https://dealbrain-six.vercel.app"): string[] {
+    const nowIstDate = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    const todayMsgs = this.data.messages.filter((m) => {
+      const d = new Date(m.sentAtIso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+      return d === nowIstDate;
+    });
+    const briefing = this.getDailyBriefing();
+    const pendingRems = this.data.reminders.filter((r) => r.status === "PENDING").length;
+    const topTomorrow = briefing.hotBuyers[0] ?? briefing.warmBuyers[0] ?? null;
+    const dateLabel = new Date().toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    });
+    const statsSummary = `Messages: ${todayMsgs.length} | Active: ${this.data.threads.length} | HOT: ${briefing.hotBuyers.length} | Reminders: ${pendingRems}`;
+    const nextCall = topTomorrow ? topTomorrow.buyerName : "None scheduled";
+    return [dateLabel, statsSummary, nextCall, appUrl];
+  }
+
   public getAppPinHash(): string | null {
     return this.data.appPinHash ?? null;
   }

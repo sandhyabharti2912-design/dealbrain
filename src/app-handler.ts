@@ -19,6 +19,8 @@ import {
 import {
   getWhatsAppApiStatus,
   normalizeWhatsAppNumber,
+  sendWhatsAppSmartOtp,
+  sendWhatsAppSmartReport,
   sendWhatsAppTemplateMessage,
   sendWhatsAppTextMessage,
 } from "./whatsapp-sender.ts";
@@ -256,15 +258,17 @@ export async function handleDealBrainRequest(
       const otp = generateSixDigitOtp();
       await saveLoginOtp(normPhone, otp, body.name);
       const msg = `🔐 *DealBrain Login OTP*\n\nAapka 6-digit OTP hai: *${otp}*\nYe 10 minute ke liye valid hai.\n\nWelcome to DealBrain!`;
-      const sendRes = await sendWhatsAppTextMessage({ to: normPhone, text: msg });
+      const sendRes = await sendWhatsAppSmartOtp({ to: normPhone, otp, fallbackText: msg });
       if (!sendRes.sent) {
         return sendJson(res, 502, {
-          error: `OTP WhatsApp par send nahi hua: ${sendRes.reason} (Tip: Pehle Business WA par 'Hi' bhej kar 24h window kholein.)`,
+          error: `OTP WhatsApp par send nahi hua: ${sendRes.reason}${sendRes.deliveryMode === "TEMPLATE" ? "" : " (Tip: 24h window se bahar bhejne ke liye WHATSAPP_OTP_TEMPLATE_NAME set karein.)"}`,
         });
       }
       return sendJson(res, 200, {
         ok: true,
         phone: normPhone,
+        deliveryMode: sendRes.deliveryMode,
+        templateUsed: sendRes.templateUsed ?? null,
         message: `OTP +${normPhone.slice(0, 2)} ••••${normPhone.slice(-4)} par bhej diya gaya hai! ✅`,
       });
     }
@@ -443,6 +447,7 @@ export async function handleDealBrainRequest(
         authenticated: isRequestAuthenticated(req, engine),
         aiEngine: engine.getActiveAiMode(),
         whatsappApiConfigured: getWhatsAppApiStatus().configured,
+        whatsappTemplates: getWhatsAppApiStatus().templates,
         totalThreads: engine.getStateSummary().totalThreads,
         totalMessages: engine.getStateSummary().totalMessages,
       });
@@ -463,10 +468,19 @@ export async function handleDealBrainRequest(
       const reportText = engine.buildMorningWhatsAppReport();
       let whatsappSent = false;
       let whatsappDetail = "Report phone not configured or reports paused.";
+      let deliveryMode: string | null = null;
+      let templateUsed: string | null = null;
       if (cfg.dailyReportsEnabled && cfg.reportPhone) {
-        const sendRes = await sendWhatsAppTextMessage({ to: cfg.reportPhone, text: reportText });
+        const sendRes = await sendWhatsAppSmartReport({
+          to: cfg.reportPhone,
+          kind: "morning",
+          bodyParams: engine.getMorningTemplateParams(),
+          fallbackText: reportText,
+        });
         whatsappSent = sendRes.sent;
         whatsappDetail = sendRes.reason;
+        deliveryMode = sendRes.deliveryMode ?? null;
+        templateUsed = sendRes.templateUsed ?? null;
       }
       return sendJson(res, 200, {
         ok: true,
@@ -478,6 +492,8 @@ export async function handleDealBrainRequest(
         topBuyer: briefing.hotBuyers[0]?.buyerName ?? null,
         whatsappSent,
         whatsappDetail,
+        deliveryMode,
+        templateUsed,
         reportText,
       });
     }
@@ -495,10 +511,19 @@ export async function handleDealBrainRequest(
       const reportText = engine.buildNightWhatsAppReport();
       let whatsappSent = false;
       let whatsappDetail = "Report phone not configured or reports paused.";
+      let deliveryMode: string | null = null;
+      let templateUsed: string | null = null;
       if (cfg.dailyReportsEnabled && cfg.reportPhone) {
-        const sendRes = await sendWhatsAppTextMessage({ to: cfg.reportPhone, text: reportText });
+        const sendRes = await sendWhatsAppSmartReport({
+          to: cfg.reportPhone,
+          kind: "night",
+          bodyParams: engine.getNightTemplateParams(),
+          fallbackText: reportText,
+        });
         whatsappSent = sendRes.sent;
         whatsappDetail = sendRes.reason;
+        deliveryMode = sendRes.deliveryMode ?? null;
+        templateUsed = sendRes.templateUsed ?? null;
       }
       return sendJson(res, 200, {
         ok: true,
@@ -506,6 +531,8 @@ export async function handleDealBrainRequest(
         ranAtIso: new Date().toISOString(),
         whatsappSent,
         whatsappDetail,
+        deliveryMode,
+        templateUsed,
         reportText,
       });
     }
@@ -582,7 +609,7 @@ export async function handleDealBrainRequest(
       await flushSupabaseIfDirty(activeWs);
 
       const msg = `🔐 *DealBrain PIN Reset OTP*\n\nAapka 6-digit OTP hai: *${otp}*\nYe 10 minute ke liye valid hai.\n\nAgar aapne request nahi ki toh ignore karein.`;
-      const sendRes = await sendWhatsAppTextMessage({ to: cfg.reportPhone, text: msg });
+      const sendRes = await sendWhatsAppSmartOtp({ to: cfg.reportPhone, otp, fallbackText: msg });
       if (!sendRes.sent) {
         return sendJson(res, 502, {
           error: `OTP WhatsApp par send nahi hua: ${sendRes.reason}`,
@@ -592,6 +619,8 @@ export async function handleDealBrainRequest(
       const maskedPhone = digits.length >= 4 ? `••••${digits.slice(-4)}` : "registered WhatsApp";
       return sendJson(res, 200, {
         ok: true,
+        deliveryMode: sendRes.deliveryMode,
+        templateUsed: sendRes.templateUsed ?? null,
         message: `OTP aapke WhatsApp (${maskedPhone}) par bhej diya gaya hai! (10 min valid)`,
       });
     }
@@ -892,7 +921,16 @@ export async function handleDealBrainRequest(
       if (!targetPhone) {
         return sendJson(res, 400, { error: "Report WhatsApp number daalein.", reportText });
       }
-      const sendRes = await sendWhatsAppTextMessage({ to: targetPhone, text: reportText });
+      const bodyParams =
+        type === "night"
+          ? engine.getNightTemplateParams()
+          : engine.getMorningTemplateParams();
+      const sendRes = await sendWhatsAppSmartReport({
+        to: targetPhone,
+        kind: type,
+        bodyParams,
+        fallbackText: reportText,
+      });
       return sendJson(res, sendRes.sent ? 200 : 502, {
         ok: sendRes.sent,
         type,

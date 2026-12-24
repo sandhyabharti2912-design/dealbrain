@@ -1,9 +1,32 @@
 export interface WhatsAppSendResult {
   sent: boolean;
   mode: "CLOUD_API" | "WA_ME_FALLBACK";
+  deliveryMode?: "TEMPLATE" | "TEXT" | "TEXT_FALLBACK";
+  templateUsed?: string | null;
   statusCode: number | null;
   messageId: string | null;
   reason: string;
+}
+
+export function getWhatsAppTemplateConfig() {
+  return {
+    languageCode: (process.env.WHATSAPP_TEMPLATE_LANG || "en").trim() || "en",
+    otpTemplateName: (process.env.WHATSAPP_OTP_TEMPLATE_NAME || "").trim(),
+    otpTemplateHasButton: /^(1|true|yes)$/i.test(
+      (process.env.WHATSAPP_OTP_TEMPLATE_HAS_BUTTON || "").trim(),
+    ),
+    morningTemplateName: (process.env.WHATSAPP_MORNING_TEMPLATE_NAME || "").trim(),
+    nightTemplateName: (process.env.WHATSAPP_NIGHT_TEMPLATE_NAME || "").trim(),
+  };
+}
+
+export function sanitizeTemplateParam(val: string, maxLen = 1024): string {
+  // Meta rejects template body params containing newlines, tabs, or >4 consecutive spaces.
+  const cleaned = String(val ?? "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return cleaned.slice(0, maxLen) || "-";
 }
 
 export function getWhatsAppApiConfig() {
@@ -30,6 +53,7 @@ export function getWhatsAppApiConfig() {
 
 export function getWhatsAppApiStatus() {
   const cfg = getWhatsAppApiConfig();
+  const tpl = getWhatsAppTemplateConfig();
   return {
     configured: Boolean(cfg.accessToken && cfg.phoneNumberId),
     apiUrl: cfg.apiUrl,
@@ -37,6 +61,13 @@ export function getWhatsAppApiStatus() {
     phoneNumberId: cfg.phoneNumberId || null,
     wabaId: cfg.wabaId || null,
     verifyTokenSet: Boolean(process.env.WHATSAPP_VERIFY_TOKEN?.trim()),
+    templates: {
+      languageCode: tpl.languageCode,
+      otp: tpl.otpTemplateName || null,
+      otpHasButton: tpl.otpTemplateHasButton,
+      morning: tpl.morningTemplateName || null,
+      night: tpl.nightTemplateName || null,
+    },
   };
 }
 
@@ -135,6 +166,7 @@ export async function sendWhatsAppTemplateMessage(params: {
   templateName: string;
   languageCode?: string;
   bodyParams?: string[];
+  copyCodeButtonText?: string;
 }): Promise<WhatsAppSendResult> {
   const cfg = getWhatsAppApiConfig();
   if (!cfg.accessToken || !cfg.phoneNumberId) {
@@ -173,18 +205,29 @@ export async function sendWhatsAppTemplateMessage(params: {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
 
-  const components =
-    params.bodyParams && params.bodyParams.length > 0
-      ? [
-          {
-            type: "body",
-            parameters: params.bodyParams.map((val) => ({
-              type: "text",
-              text: String(val).slice(0, 120) || "Property",
-            })),
-          },
-        ]
-      : undefined;
+  const components: Array<Record<string, unknown>> = [];
+  if (params.bodyParams && params.bodyParams.length > 0) {
+    components.push({
+      type: "body",
+      parameters: params.bodyParams.map((val) => ({
+        type: "text",
+        text: sanitizeTemplateParam(val),
+      })),
+    });
+  }
+  if (params.copyCodeButtonText?.trim()) {
+    components.push({
+      type: "button",
+      sub_type: "url",
+      index: "0",
+      parameters: [
+        {
+          type: "text",
+          text: sanitizeTemplateParam(params.copyCodeButtonText, 64),
+        },
+      ],
+    });
+  }
 
   try {
     const res = await fetch(endpoint, {
@@ -202,7 +245,7 @@ export async function sendWhatsAppTemplateMessage(params: {
         template: {
           name: templateName,
           language: { code: params.languageCode?.trim() || "en" },
-          ...(components ? { components } : {}),
+          ...(components.length > 0 ? { components } : {}),
         },
       }),
     });
@@ -217,6 +260,8 @@ export async function sendWhatsAppTemplateMessage(params: {
       return {
         sent: true,
         mode: "CLOUD_API",
+        deliveryMode: "TEMPLATE",
+        templateUsed: templateName,
         statusCode: res.status,
         messageId: data.messages?.[0]?.id ?? null,
         reason: `Template '${templateName}' sent! (${res.status})`,
@@ -226,6 +271,8 @@ export async function sendWhatsAppTemplateMessage(params: {
     return {
       sent: false,
       mode: "WA_ME_FALLBACK",
+      deliveryMode: "TEMPLATE",
+      templateUsed: templateName,
       statusCode: res.status,
       messageId: null,
       reason: data.error?.message || data.message || `Template send failed (HTTP ${res.status})`,
@@ -234,6 +281,8 @@ export async function sendWhatsAppTemplateMessage(params: {
     return {
       sent: false,
       mode: "WA_ME_FALLBACK",
+      deliveryMode: "TEMPLATE",
+      templateUsed: templateName,
       statusCode: null,
       messageId: null,
       reason: err instanceof Error ? err.message : "Network error",
@@ -241,4 +290,77 @@ export async function sendWhatsAppTemplateMessage(params: {
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function sendWhatsAppSmartOtp(params: {
+  to?: string | null;
+  otp: string;
+  fallbackText: string;
+}): Promise<WhatsAppSendResult> {
+  const tpl = getWhatsAppTemplateConfig();
+  if (tpl.otpTemplateName) {
+    const tplRes = await sendWhatsAppTemplateMessage({
+      to: params.to,
+      templateName: tpl.otpTemplateName,
+      languageCode: tpl.languageCode,
+      bodyParams: [params.otp],
+      copyCodeButtonText: tpl.otpTemplateHasButton ? params.otp : undefined,
+    });
+    if (tplRes.sent) return tplRes;
+
+    const textRes = await sendWhatsAppTextMessage({ to: params.to, text: params.fallbackText });
+    if (textRes.sent) {
+      return {
+        ...textRes,
+        deliveryMode: "TEXT_FALLBACK",
+        templateUsed: null,
+        reason: `${textRes.reason} (Template '${tpl.otpTemplateName}' failed: ${tplRes.reason})`,
+      };
+    }
+    return {
+      ...tplRes,
+      reason: `Template '${tpl.otpTemplateName}' failed (${tplRes.reason}); fallback text also failed (${textRes.reason})`,
+    };
+  }
+
+  const textRes = await sendWhatsAppTextMessage({ to: params.to, text: params.fallbackText });
+  return { ...textRes, deliveryMode: "TEXT", templateUsed: null };
+}
+
+export async function sendWhatsAppSmartReport(params: {
+  to?: string | null;
+  kind: "morning" | "night";
+  bodyParams: string[];
+  fallbackText: string;
+}): Promise<WhatsAppSendResult> {
+  const tpl = getWhatsAppTemplateConfig();
+  const templateName =
+    params.kind === "night" ? tpl.nightTemplateName : tpl.morningTemplateName;
+
+  if (templateName) {
+    const tplRes = await sendWhatsAppTemplateMessage({
+      to: params.to,
+      templateName,
+      languageCode: tpl.languageCode,
+      bodyParams: params.bodyParams,
+    });
+    if (tplRes.sent) return tplRes;
+
+    const textRes = await sendWhatsAppTextMessage({ to: params.to, text: params.fallbackText });
+    if (textRes.sent) {
+      return {
+        ...textRes,
+        deliveryMode: "TEXT_FALLBACK",
+        templateUsed: null,
+        reason: `${textRes.reason} (Template '${templateName}' failed: ${tplRes.reason})`,
+      };
+    }
+    return {
+      ...tplRes,
+      reason: `Template '${templateName}' failed (${tplRes.reason}); fallback text also failed (${textRes.reason})`,
+    };
+  }
+
+  const textRes = await sendWhatsAppTextMessage({ to: params.to, text: params.fallbackText });
+  return { ...textRes, deliveryMode: "TEXT", templateUsed: null };
 }

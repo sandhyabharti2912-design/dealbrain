@@ -44,5 +44,33 @@ git push -u origin main
    - Subscribe: **`messages`** ✅
 3. Apne phone par `https://your-dealbrain.vercel.app` khol kar **Install / Add to Home Screen** karo → WhatsApp **Share → DealBrain** ready!
 
-## Daily Morning Cron
-`vercel.json` har roz **`03:00 UTC` (`08:30 AM IST`)** par `/api/cron/morning-brief` run karta hai.
+## Daily Morning & Night Crons
+`vercel.json` har roz:
+- **`03:00 UTC` (`08:30 AM IST`)** → `/api/cron/morning-brief`
+- **`15:30 UTC` (`09:00 PM IST`)** → `/api/cron/night-report`
+
+## Approved `whatapi.in` / Meta Templates (24-Hour Rule se Azaadi)
+Free-form WhatsApp messages sirf 24h customer window mein deliver hote hain. **OTP, Forgot PIN, aur Daily Morning/Night reports** ko 24/7 deliver karne ke liye `whatapi.in` → **Templates → Create Template** mein ye 3 templates submit karo (approval ke baad Vercel Env Vars mein names daal do — agar blank rahein to automatic free-form text fallback chalta hai):
+
+1. **OTP Template** (`WHATSAPP_OTP_TEMPLATE_NAME=dealbrain_otp`, Language: `en`, Category: `AUTHENTICATION` or `UTILITY`)
+   ```text
+   Your DealBrain verification OTP is {{1}}. It is valid for 10 minutes. Do not share this code with anyone.
+   ```
+   *(Agar Meta Authentication template mein Copy-Code button laga hai to `WHATSAPP_OTP_TEMPLATE_HAS_BUTTON=true` set karein.)*
+
+2. **Morning Plan Template** (`WHATSAPP_MORNING_TEMPLATE_NAME=dealbrain_morning_plan`, Language: `en`, Category: `UTILITY`)
+   ```text
+   DealBrain Morning Plan ({{1}}): Top HOT buyers — {{2}}. Summary: {{3}}. Open: {{4}}
+   ```
+
+3. **Night Summary Template** (`WHATSAPP_NIGHT_TEMPLATE_NAME=dealbrain_night_summary`, Language: `en`, Category: `UTILITY`)
+   ```text
+   DealBrain Night Summary ({{1}}): {{2}}. Top call for tomorrow morning: {{3}}. Open: {{4}}
+   ```
+
+Vercel Environment Variables mein set karo:
+- `WHATSAPP_TEMPLATE_LANG=en`
+- `WHATSAPP_OTP_TEMPLATE_NAME=dealbrain_otp`
+- `WHATSAPP_OTP_TEMPLATE_HAS_BUTTON=false` *(ya `true` agar OTP button hai)*
+- `WHATSAPP_MORNING_TEMPLATE_NAME=dealbrain_morning_plan`
+- `WHATSAPP_NIGHT_TEMPLATE_NAME=dealbrain_night_summary`

@@ -9,6 +9,11 @@ import { parseMultipartFormData } from "../src/multipart.ts";
 import { parseCallTranscript, parseEmailContent } from "../src/omnichannel-parser.ts";
 import { scrubSensitivePii } from "../src/pii-scrubber.ts";
 import { extractTxtFilesFromZip, parseWhatsAppTxt } from "../src/whatsapp-parser.ts";
+import {
+  sanitizeTemplateParam,
+  sendWhatsAppSmartOtp,
+  sendWhatsAppSmartReport,
+} from "../src/whatsapp-sender.ts";
 
 function buildSingleEntryZip(fileName: string, content: string): Buffer {
   const nameBuf = Buffer.from(fileName, "utf8");
@@ -395,6 +400,96 @@ test("11. Virtual Staging generates Indian Modern/Traditional/Budget plans with 
     });
     assert.ok(resBudget.estimatedDecorRangeInr.includes("95,000"));
   } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("12. WhatsApp approved template helper sends OTP & reports with sanitization and fallback", async () => {
+  assert.equal(sanitizeTemplateParam("Hello\n\tWorld   Test"), "Hello World Test");
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dealbrain-tpl-"));
+  const engine = new DealBrainEngine(tmpDir, {});
+  const morningParams = engine.getMorningTemplateParams("https://example.app");
+  const nightParams = engine.getNightTemplateParams("https://example.app");
+  assert.equal(morningParams.length, 4);
+  assert.equal(nightParams.length, 4);
+  assert.ok(morningParams.every((p) => !/[\r\n\t]/.test(p)));
+  assert.ok(nightParams.every((p) => !/[\r\n\t]/.test(p)));
+
+  const envKeys = [
+    "WHATSAPP_ACCESS_TOKEN",
+    "WHATSAPP_PHONE_NUMBER_ID",
+    "WHATSAPP_API_URL",
+    "WHATSAPP_TEMPLATE_LANG",
+    "WHATSAPP_OTP_TEMPLATE_NAME",
+    "WHATSAPP_OTP_TEMPLATE_HAS_BUTTON",
+    "WHATSAPP_MORNING_TEMPLATE_NAME",
+    "WHATSAPP_NIGHT_TEMPLATE_NAME",
+  ] as const;
+  const savedEnv = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
+  const origFetch = globalThis.fetch;
+  const calls: Array<{ payload: Record<string, unknown> }> = [];
+
+  try {
+    process.env.WHATSAPP_ACCESS_TOKEN = "test-token";
+    process.env.WHATSAPP_PHONE_NUMBER_ID = "123456";
+    process.env.WHATSAPP_API_URL = "https://mock.whatapi.test/api/meta";
+    process.env.WHATSAPP_TEMPLATE_LANG = "en";
+    process.env.WHATSAPP_OTP_TEMPLATE_NAME = "dealbrain_otp";
+    process.env.WHATSAPP_OTP_TEMPLATE_HAS_BUTTON = "true";
+    process.env.WHATSAPP_MORNING_TEMPLATE_NAME = "dealbrain_morning_plan";
+    process.env.WHATSAPP_NIGHT_TEMPLATE_NAME = "dealbrain_night_summary";
+
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      const payload = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+      calls.push({ payload });
+      return new Response(JSON.stringify({ messages: [{ id: "wamid.tpl1" }] }), { status: 200 });
+    }) as typeof fetch;
+
+    const otpRes = await sendWhatsAppSmartOtp({
+      to: "9876543210",
+      otp: "654321",
+      fallbackText: "Fallback OTP 654321",
+    });
+    assert.equal(otpRes.sent, true);
+    assert.equal(otpRes.deliveryMode, "TEMPLATE");
+    assert.equal(otpRes.templateUsed, "dealbrain_otp");
+    assert.equal(calls[0].payload.type, "template");
+    const otpTpl = calls[0].payload.template as {
+      name: string;
+      components: Array<{ type: string }>;
+    };
+    assert.equal(otpTpl.name, "dealbrain_otp");
+    assert.equal(otpTpl.components.length, 2);
+    assert.equal(otpTpl.components[1].type, "button");
+
+    // Simulate template failure (e.g. pending approval) -> automatic fallback to free-form text
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      const payload = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+      calls.push({ payload });
+      if (payload.type === "template") {
+        return new Response(JSON.stringify({ error: { message: "Template not approved" } }), { status: 400 });
+      }
+      return new Response(JSON.stringify({ messages: [{ id: "wamid.txt1" }] }), { status: 200 });
+    }) as typeof fetch;
+
+    const repRes = await sendWhatsAppSmartReport({
+      to: "9876543210",
+      kind: "morning",
+      bodyParams: morningParams,
+      fallbackText: "Morning fallback text",
+    });
+    assert.equal(repRes.sent, true);
+    assert.equal(repRes.deliveryMode, "TEXT_FALLBACK");
+    assert.equal(repRes.templateUsed, null);
+    assert.equal(calls[1].payload.type, "template");
+    assert.equal(calls[2].payload.type, "text");
+  } finally {
+    globalThis.fetch = origFetch;
+    for (const k of envKeys) {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    }
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
