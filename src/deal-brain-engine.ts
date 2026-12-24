@@ -1712,6 +1712,24 @@ export class DealBrainEngine {
     return false;
   }
 
+  public deleteThread(threadId: string): { deleted: boolean; removedMessages: number; removedReminders: number } {
+    const beforeThreads = this.data.threads.length;
+    const beforeMsgs = this.data.messages.length;
+    const beforeRems = this.data.reminders.length;
+    this.data.threads = this.data.threads.filter((t) => t.threadId !== threadId);
+    if (this.data.threads.length === beforeThreads) {
+      return { deleted: false, removedMessages: 0, removedReminders: 0 };
+    }
+    this.data.messages = this.data.messages.filter((m) => m.threadId !== threadId);
+    this.data.reminders = this.data.reminders.filter((r) => r.threadId !== threadId);
+    this.saveToDisk();
+    return {
+      deleted: true,
+      removedMessages: beforeMsgs - this.data.messages.length,
+      removedReminders: beforeRems - this.data.reminders.length,
+    };
+  }
+
   public toggleReminderStatus(reminderId: string): ReminderItem {
     const rem = this.data.reminders.find((r) => r.id === reminderId);
     if (!rem) throw new Error(`Reminder ${reminderId} not found.`);

@@ -1239,6 +1239,20 @@ export async function handleDealBrainRequest(
       return sendJson(res, result.synced ? 200 : 502, result);
     }
 
+    if (
+      req.method === "DELETE" &&
+      pathname.startsWith("/api/threads/") &&
+      pathname.split("/").length === 4
+    ) {
+      const threadId = pathname.split("/")[3];
+      const result = engine.deleteThread(threadId);
+      return sendJson(res, result.deleted ? 200 : 404, {
+        ok: result.deleted,
+        ...result,
+        agentBreakdown: engine.getAgentBreakdown(),
+      });
+    }
+
     if (req.method === "POST" && pathname === "/api/ask") {
       const body = await readJsonBody<{ question?: string }>(req);
       if (!body.question?.trim()) {

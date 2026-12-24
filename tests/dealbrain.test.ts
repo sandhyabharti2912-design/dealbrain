@@ -762,3 +762,39 @@ test("16. Unified Ecosystem Bridge connects LeadPulse -> DealBrain -> BuilderPul
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("17. deleteThread removes spam buyers along with their messages & reminders without touching valid buyers", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dealbrain-del-"));
+  try {
+    const engine = new DealBrainEngine(tmpDir, {});
+    const spam = engine.ingestEcosystemLead({
+      source: "WHATSAPP",
+      leadName: "Free Recharge Spam",
+      phone: "+918448646057",
+      message: "Pradhan Mantri free recharge link click karein",
+    });
+    const real = engine.ingestEcosystemLead({
+      source: "WHATSAPP",
+      leadName: "Real Buyer",
+      phone: "+919876543210",
+      message: "3BHK Noida Sector 75 budget 1.2 Cr",
+    });
+    engine.createAutoReminder({
+      threadId: spam.thread.threadId,
+      triggerType: "MANUAL",
+      dueDateLabel: "Tomorrow",
+      customNote: "spam reminder",
+    });
+    const beforeMsgs = engine.getStateSummary().totalMessages;
+    const res = engine.deleteThread(spam.thread.threadId);
+    assert.equal(res.deleted, true);
+    assert.equal(res.removedMessages, 1);
+    assert.equal(res.removedReminders, 1);
+    assert.equal(engine.getStateSummary().totalThreads, 1);
+    assert.equal(engine.getStateSummary().totalMessages, beforeMsgs - 1);
+    assert.equal(engine.getStateSummary().threads[0].threadId, real.thread.threadId);
+    assert.equal(engine.deleteThread("thr_missing").deleted, false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
