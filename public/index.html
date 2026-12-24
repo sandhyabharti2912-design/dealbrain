@@ -1233,10 +1233,10 @@
           <button class="btn btn-primary" id="askSubmitBtn" onclick="runAsk()">Khojo</button>
         </div>
 
-        <div class="chips">
-          <button class="chip" onclick="quickAsk('Sharma ji ne last time kya bola tha?')">"Sharma ji ne last time kya bola tha?"</button>
-          <button class="chip" onclick="quickAsk('Pichhle 3 mahine mein kis ne 60-70 lakh ka 2BHK maanga tha?')">"60-70L ka 2BHK kisne maanga?"</button>
-          <button class="chip" onclick="quickAsk('Aaj kis ko call karun jo deal close kar sakta hai?')">"Aaj kis ko call karun?"</button>
+        <div class="chips" id="askChips">
+          <button class="chip" id="chipQ1" onclick="quickAsk('Sharma ji ne last time kya bola tha?')">"Sharma ji ne last time kya bola tha?"</button>
+          <button class="chip" id="chipQ2" onclick="quickAsk('Pichhle 3 mahine mein kis ne 60-70 lakh ka 2BHK maanga tha?')">"60-70L ka 2BHK kisne maanga?"</button>
+          <button class="chip" id="chipQ3" onclick="quickAsk('Aaj kis ko call karun jo deal close kar sakta hai?')">"Aaj kis ko call karun?"</button>
         </div>
       </div>
 
@@ -1386,7 +1386,7 @@
             <input id="pinCurrentInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" />
           </div>
           <div class="field">
-            <label>Naya PIN (4–8 digits)</label>
+            <label id="pinNewLabel">Naya PIN (4–8 digits)</label>
             <input id="pinNewInput" type="password" inputmode="numeric" maxlength="8" placeholder="Jaise: 4829" />
           </div>
         </div>
@@ -1402,7 +1402,7 @@
         <div class="row">
           <div>
             <h3 class="section-title" style="font-size:16px;">☀️🌙 Daily Morning &amp; Night Reports</h3>
-            <p class="muted" style="font-size:12px; margin-top:2px;">Roz subah <strong>8:30 AM</strong> aur raat <strong>9:00 PM</strong> aapke WhatsApp par automatic summary aayegi.</p>
+            <p class="muted" id="repSub" style="font-size:12px; margin-top:2px;">Roz subah <strong>8:30 AM</strong> aur raat <strong>9:00 PM</strong> aapke WhatsApp par automatic summary aayegi.</p>
           </div>
           <label style="display:flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700; cursor:pointer;">
             <input type="checkbox" id="repEnabled" checked />
@@ -1412,7 +1412,7 @@
 
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
           <div class="field" style="flex:1; min-width:200px;">
-            <label>Aapka WhatsApp Number (+91...)</label>
+            <label id="repPhoneLbl">Aapka WhatsApp Number (+91...)</label>
             <input id="repPhone" type="text" placeholder="9198xxxxxxxx" />
           </div>
           <button class="btn btn-sm" onclick="saveReportSettings()">Save</button>
@@ -1431,8 +1431,8 @@
       <div class="card" style="display:grid; gap:12px;">
         <div class="row">
           <div>
-            <h3 class="section-title" style="font-size:16px;">⏰ Subah AI Super-Agent</h3>
-            <p class="muted" style="font-size:12px; margin-top:2px;">WhatsApp (<code>.txt/.zip</code>) + Call Recording (<code>.mp3/.wav/.m4a</code>) + Email (<code>.eml</code>) ko roz subah merge karke agent actions banata hai.</p>
+            <h3 class="section-title" id="aiCardTitle" style="font-size:16px;">⏰ Subah AI Super-Agent</h3>
+            <p class="muted" id="aiCardSub" style="font-size:12px; margin-top:2px;">WhatsApp (<code>.txt/.zip</code>) + Call Recording (<code>.mp3/.wav/.m4a</code>) + Email (<code>.eml</code>) ko roz subah merge karke agent actions banata hai.</p>
           </div>
           <label style="display:flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700; cursor:pointer;">
             <input type="checkbox" id="aiEnabled" checked />
@@ -1450,7 +1450,7 @@
 
         <div class="agent-schedule-grid">
           <div class="field">
-            <label>Roz Subah Time</label>
+            <label id="aiTimeLbl">Roz Subah Time</label>
             <input id="aiTime" type="time" value="08:30" />
           </div>
           <div class="field">
@@ -1465,7 +1465,7 @@
 
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
           <button class="btn btn-sm" onclick="saveAutoImportSettings()">Save Schedule</button>
-          <button class="btn btn-primary btn-sm" onclick="runAutoImportNow()">▶ Abhi Import Karein</button>
+          <button class="btn btn-primary btn-sm" id="aiRunBtn" onclick="runAutoImportNow()">▶ Abhi Import Karein</button>
         </div>
       </div>
 
@@ -1682,6 +1682,10 @@
     let callFilter = 'ALL';
     let pendingVisitDraft = null;
     let activeRemBuyer = null;
+    const _urlLang = new URLSearchParams(window.location.search).get('lang');
+    if (_urlLang === 'en' || _urlLang === 'hinglish') {
+      localStorage.setItem('db_ui_lang', _urlLang);
+    }
     let uiLang = localStorage.getItem('db_ui_lang') || 'hinglish';
 
     const I18N = {
@@ -1829,6 +1833,37 @@
       document.getElementById('visitTitle').textContent = t('visitTitle');
       document.getElementById('visitSub').textContent = t('visitSub');
       document.getElementById('remListTitle').textContent = t('remTitle');
+
+      // Full English / Hinglish sync for remaining labels, chips & placeholders
+      const isEn = uiLang === 'en';
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      const setPh = (id, val) => { const el = document.getElementById(id); if (el) el.placeholder = val; };
+      setTxt('chipQ1', isEn ? '"What did Sharma ji say last time?"' : '"Sharma ji ne last time kya bola tha?"');
+      setTxt('chipQ2', isEn ? '"Who asked for a 60–70L 2BHK?"' : '"60-70L ka 2BHK kisne maanga?"');
+      setTxt('chipQ3', isEn ? '"Who should I call today?"' : '"Aaj kis ko call karun?"');
+      setPh('visitInput', isEn ? 'e.g. Showed Gupta ji a 3BHK — liked the kitchen but ₹90L felt high, follow up day after tomorrow.' : 'Jaise: Gupta ji ko 3BHK dikhaya, kitchen pasand aaya par 90 lakh zyada laga, parso phir baat karni hai.');
+      setPh('profBrokerName', isEn ? 'e.g. Rajesh Sharma or You' : 'Jaise: Rajesh Sharma ya You');
+      setTxt('pinNewLabel', isEn ? 'New PIN (4–8 digits)' : 'Naya PIN (4–8 digits)');
+      setPh('pinNewInput', isEn ? 'e.g. 4829' : 'Jaise: 4829');
+      const repSub = document.getElementById('repSub');
+      if (repSub) {
+        repSub.innerHTML = isEn
+          ? 'Automatic summary delivered to your WhatsApp daily at <strong>8:30 AM</strong> &amp; <strong>9:00 PM</strong>.'
+          : 'Roz subah <strong>8:30 AM</strong> aur raat <strong>9:00 PM</strong> aapke WhatsApp par automatic summary aayegi.';
+      }
+      setTxt('repPhoneLbl', isEn ? 'Your WhatsApp Number (+91...)' : 'Aapka WhatsApp Number (+91...)');
+      setTxt('aiCardTitle', isEn ? '⏰ Daily AI Super-Agent' : '⏰ Subah AI Super-Agent');
+      setTxt('aiTimeLbl', isEn ? 'Daily Run Time' : 'Roz Subah Time');
+      setTxt('aiRunBtn', isEn ? '▶ Run Import Now' : '▶ Abhi Import Karein');
+      const aiSub = document.getElementById('aiCardSub');
+      if (aiSub) {
+        aiSub.innerHTML = isEn
+          ? 'Auto-merges WhatsApp (<code>.txt/.zip</code>), Call Recordings (<code>.mp3/.wav/.m4a</code>) &amp; Emails (<code>.eml</code>) every morning.'
+          : 'WhatsApp (<code>.txt/.zip</code>) + Call Recording (<code>.mp3/.wav/.m4a</code>) + Email (<code>.eml</code>) ko roz subah merge karke agent actions banata hai.';
+      }
+      const saasLogin = document.getElementById('saasLoginLink');
+      if (saasLogin) saasLogin.href = `/login?lang=${uiLang}`;
+
       renderCallList();
       if (window._latestReminders) renderReminders(window._latestReminders);
       if (window._latestAgent) renderAgentActions(window._latestAgent);

@@ -777,6 +777,9 @@
         const key = el.getAttribute('data-i18n-html');
         if (dict[key]) el.innerHTML = dict[key];
       });
+      document.querySelectorAll('a[href^="/login"]').forEach((a) => {
+        a.setAttribute('href', `/login?lang=${target}`);
+      });
     }
 
     const qLang = new URLSearchParams(window.location.search).get('lang');

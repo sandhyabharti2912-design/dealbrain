@@ -14,6 +14,7 @@
     :root {
       --bg: #f4f7f8;
       --surface: #fff;
+      --surface-2: #f1f5f9;
       --border: #e4e9ef;
       --text: #0b1220;
       --muted: #64748b;
@@ -39,17 +40,45 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 22px;
-      padding: 30px 26px;
+      padding: 26px 26px 28px;
       width: 100%;
       max-width: 410px;
       box-shadow: 0 22px 54px -18px rgba(11, 18, 32, 0.16);
       display: grid;
-      gap: 16px;
+      gap: 15px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .lang-switch {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .lang-opt {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .lang-opt.active {
+      background: #fff;
+      color: var(--brand);
+      box-shadow: 0 1px 2px rgba(11, 18, 32, 0.08);
     }
     .mark {
       width: 52px;
       height: 52px;
-      margin: 0 auto;
+      margin: -4px auto 0;
       border-radius: 16px;
       background: linear-gradient(135deg, #00a884, #006654);
       color: #fff;
@@ -94,8 +123,9 @@
     .btn:hover { background: var(--brand-hover); transform: translateY(-1px); }
     .btn-ghost { background: transparent; color: var(--muted); box-shadow: none; font-size: 13px; padding: 6px; }
     .status { font-size: 12.5px; text-align: center; min-height: 18px; }
-    .foot { text-align: center; font-size: 12px; color: var(--muted); }
+    .foot { text-align: center; font-size: 12.5px; color: var(--muted); }
     .foot a { color: var(--brand); font-weight: 600; text-decoration: none; }
+    .foot a:hover { text-decoration: underline; }
     .trial-pill {
       background: var(--brand-soft);
       border: 1px solid var(--brand-border);
@@ -110,40 +140,119 @@
 </head>
 <body>
   <div class="card">
+    <div class="card-top">
+      <div class="lang-switch" role="group" aria-label="Language switch">
+        <button class="lang-opt" id="langEn" type="button" onclick="setLang('en')">EN</button>
+        <button class="lang-opt active" id="langHi" type="button" onclick="setLang('hinglish')">Hinglish</button>
+      </div>
+    </div>
+
     <div class="mark">🧠</div>
-    <h1>DealBrain Broker Login</h1>
-    <p class="sub">Apna private workspace banaayein — password ki zaroorat nahi.</p>
-    <div class="trial-pill">🎁 7-Day Free Trial • Zero Credit Card</div>
+    <h1 id="loginTitle">DealBrain Broker Login</h1>
+    <p class="sub" id="loginSub">Apna private workspace banaayein — password ki zaroorat nahi.</p>
+    <div class="trial-pill" id="trialPill">🎁 7-Day Free Trial • Zero Credit Card</div>
 
     <div id="stepPhone" style="display:grid; gap:12px;">
       <div class="field">
-        <label>Aapka Naam</label>
+        <label id="nameLbl">Aapka Naam</label>
         <input id="nameInput" type="text" placeholder="Jaise: Rajesh Sharma" />
       </div>
       <div class="field">
-        <label>WhatsApp Number</label>
+        <label id="phoneLbl">WhatsApp Number</label>
         <input id="phoneInput" type="tel" inputmode="numeric" placeholder="98xxxxxxxx ya +9198xxxxxxxx" />
       </div>
-      <button class="btn" onclick="sendOtp()">📲 Send WhatsApp OTP</button>
+      <button class="btn" id="sendOtpBtn" onclick="sendOtp()">📲 Send WhatsApp OTP</button>
     </div>
 
     <div id="stepOtp" style="display:none; gap:12px;">
       <div class="field">
-        <label>6-Digit WhatsApp OTP</label>
+        <label id="otpLbl">6-Digit WhatsApp OTP</label>
         <input id="otpInput" type="text" inputmode="numeric" maxlength="6" placeholder="123456" style="text-align:center; font-size:20px; letter-spacing:0.25em;" />
       </div>
-      <button class="btn" onclick="verifyOtp()">✓ Verify &amp; Open My Workspace</button>
-      <button class="btn btn-ghost" onclick="backToPhone()">← Number badlein</button>
+      <button class="btn" id="verifyOtpBtn" onclick="verifyOtp()">✓ Verify &amp; Open My Workspace</button>
+      <button class="btn btn-ghost" id="backPhoneBtn" onclick="backToPhone()">← Number badlein</button>
     </div>
 
     <div class="status" id="statusLine"></div>
     <div class="foot">
-      <a href="/welcome">← Pricing &amp; Features</a> &nbsp;•&nbsp; <a href="/">Open App</a>
+      <a href="/welcome" id="backWelcomeLink">← Pricing &amp; Features</a>
     </div>
   </div>
 
   <script>
+    const LOGIN_COPY = {
+      hinglish: {
+        title: 'DealBrain Broker Login',
+        sub: 'Apna private workspace banaayein — password ki zaroorat nahi.',
+        trial: '🎁 7-Day Free Trial • Zero Credit Card',
+        nameLbl: 'Aapka Naam',
+        namePh: 'Jaise: Rajesh Sharma',
+        phoneLbl: 'WhatsApp Number',
+        phonePh: '98xxxxxxxx ya +9198xxxxxxxx',
+        sendBtn: '📲 Send WhatsApp OTP',
+        otpLbl: '6-Digit WhatsApp OTP',
+        verifyBtn: '✓ Verify & Open My Workspace',
+        backPhone: '← Number badlein',
+        backWelcome: '← Pricing & Features',
+        errPhone: 'WhatsApp number daalein.',
+        sending: 'WhatsApp par OTP bhej rahe hain...',
+        sentOk: 'OTP bhej diya gaya hai! ✅',
+        errOtp: '6-digit OTP daalein.',
+        verifying: 'Verify ho raha hai...',
+        ready: 'Workspace ready! DealBrain khul raha hai...',
+        errSend: 'OTP send nahi hua.',
+        errWrongOtp: 'Galat OTP. Dubara check karein.',
+      },
+      en: {
+        title: 'DealBrain Broker Login',
+        sub: 'Create your private workspace — no password required.',
+        trial: '🎁 7-Day Free Trial • No Credit Card',
+        nameLbl: 'Your Name',
+        namePh: 'e.g. Rajesh Sharma',
+        phoneLbl: 'WhatsApp Number',
+        phonePh: '98xxxxxxxx or +9198xxxxxxxx',
+        sendBtn: '📲 Send WhatsApp OTP',
+        otpLbl: '6-Digit WhatsApp OTP',
+        verifyBtn: '✓ Verify & Open My Workspace',
+        backPhone: '← Change Number',
+        backWelcome: '← Pricing & Features',
+        errPhone: 'Please enter your WhatsApp number.',
+        sending: 'Sending OTP on WhatsApp...',
+        sentOk: 'OTP sent on WhatsApp! ✅',
+        errOtp: 'Please enter the 6-digit OTP.',
+        verifying: 'Verifying...',
+        ready: 'Workspace ready! Opening DealBrain...',
+        errSend: 'Could not send OTP.',
+        errWrongOtp: 'Invalid OTP. Please check and retry.',
+      },
+    };
+
+    let currentLang = 'hinglish';
     let currentPhone = '';
+
+    function t(k) { return (LOGIN_COPY[currentLang] || LOGIN_COPY.hinglish)[k] || k; }
+
+    function setLang(lang) {
+      currentLang = lang === 'en' ? 'en' : 'hinglish';
+      localStorage.setItem('db_ui_lang', currentLang);
+      document.documentElement.lang = currentLang === 'en' ? 'en' : 'hi';
+      document.getElementById('langEn').classList.toggle('active', currentLang === 'en');
+      document.getElementById('langHi').classList.toggle('active', currentLang === 'hinglish');
+      document.getElementById('loginTitle').textContent = t('title');
+      document.getElementById('loginSub').textContent = t('sub');
+      document.getElementById('trialPill').textContent = t('trial');
+      document.getElementById('nameLbl').textContent = t('nameLbl');
+      document.getElementById('nameInput').placeholder = t('namePh');
+      document.getElementById('phoneLbl').textContent = t('phoneLbl');
+      document.getElementById('phoneInput').placeholder = t('phonePh');
+      document.getElementById('sendOtpBtn').textContent = t('sendBtn');
+      document.getElementById('otpLbl').textContent = t('otpLbl');
+      document.getElementById('verifyOtpBtn').textContent = t('verifyBtn');
+      document.getElementById('backPhoneBtn').textContent = t('backPhone');
+      const backLink = document.getElementById('backWelcomeLink');
+      backLink.textContent = t('backWelcome');
+      backLink.href = `/welcome?lang=${currentLang}`;
+    }
 
     function setStatus(msg, isErr = false) {
       const el = document.getElementById('statusLine');
@@ -154,8 +263,8 @@
     async function sendOtp() {
       const name = document.getElementById('nameInput').value.trim();
       const phone = document.getElementById('phoneInput').value.trim();
-      if (!phone) return setStatus('WhatsApp number daalein.', true);
-      setStatus('WhatsApp par OTP bhej rahe hain...');
+      if (!phone) return setStatus(t('errPhone'), true);
+      setStatus(t('sending'));
       const res = await fetch('/api/saas/request-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -166,17 +275,17 @@
         currentPhone = data.phone || phone;
         document.getElementById('stepPhone').style.display = 'none';
         document.getElementById('stepOtp').style.display = 'grid';
-        setStatus(data.message || 'OTP bhej diya gaya hai! ✅');
+        setStatus(currentLang === 'en' ? t('sentOk') : (data.message || t('sentOk')));
       } else {
-        setStatus(data.error || 'OTP fail ho gaya.', true);
+        setStatus(data.error || t('errSend'), true);
       }
     }
 
     async function verifyOtp() {
       const otp = document.getElementById('otpInput').value.trim();
       const name = document.getElementById('nameInput').value.trim();
-      if (!/^\d{6}$/.test(otp)) return setStatus('6-digit OTP daalein.', true);
-      setStatus('Verify ho raha hai...');
+      if (!/^\d{6}$/.test(otp)) return setStatus(t('errOtp'), true);
+      setStatus(t('verifying'));
       const res = await fetch('/api/saas/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -184,10 +293,10 @@
       });
       const data = await res.json();
       if (res.ok) {
-        setStatus('Workspace ready! Opening DealBrain...');
-        setTimeout(() => { window.location.href = '/'; }, 350);
+        setStatus(t('ready'));
+        setTimeout(() => { window.location.href = `/?lang=${currentLang}`; }, 350);
       } else {
-        setStatus(data.error || 'Galat OTP.', true);
+        setStatus(data.error || t('errWrongOtp'), true);
       }
     }
 
@@ -196,6 +305,12 @@
       document.getElementById('stepPhone').style.display = 'grid';
       setStatus('');
     }
+
+    const qLang = new URLSearchParams(window.location.search).get('lang');
+    const initLang = qLang === 'en' || qLang === 'hinglish'
+      ? qLang
+      : (localStorage.getItem('db_ui_lang') || 'hinglish');
+    setLang(initLang);
   </script>
 </body>
 </html>
