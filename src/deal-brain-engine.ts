@@ -2126,6 +2126,7 @@ export class DealBrainEngine {
       appPinHash: incoming.appPinHash ?? null,
       reportPhone: incoming.reportPhone ?? null,
       dailyReportsEnabled: incoming.dailyReportsEnabled ?? true,
+      pinResetOtp: incoming.pinResetOtp ?? null,
     };
   }
 
@@ -2212,6 +2213,16 @@ export class DealBrainEngine {
 
   public setAppPinHash(hash: string | null) {
     this.data.appPinHash = hash;
+    this.data.pinResetOtp = null;
+    this.saveToDisk();
+  }
+
+  public getPinResetOtp() {
+    return this.data.pinResetOtp ?? null;
+  }
+
+  public setPinResetOtp(otp: { otpHash: string; expiresAtIso: string; attempts: number } | null) {
+    this.data.pinResetOtp = otp;
     this.saveToDisk();
   }
 

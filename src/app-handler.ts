@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -307,6 +307,85 @@ export async function handleDealBrainRequest(
         "Set-Cookie": `db_auth=${token}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`,
       });
       return res.end(JSON.stringify({ ok: true, pinRequired: true, message: "App Lock PIN save ho gaya! 🔒" }));
+    }
+
+    // ─── Forgot PIN: 6-Digit WhatsApp OTP Reset (via reportPhone only) ──────
+    if (req.method === "POST" && pathname === "/api/auth/request-otp") {
+      const cfg = engine.getReportConfig();
+      if (!cfg.reportPhone) {
+        return sendJson(res, 400, {
+          error: "Pehle Profile mein Report WhatsApp number set hona chahiye.",
+        });
+      }
+      if (!getWhatsAppApiStatus().configured) {
+        return sendJson(res, 503, {
+          error: "WhatsApp Business API configured nahi hai.",
+        });
+      }
+
+      const otp = String(randomInt(100000, 999999));
+      const expiresAtIso = new Date(Date.now() + 10 * 60_000).toISOString();
+      engine.setPinResetOtp({ otpHash: hashPin(otp), expiresAtIso, attempts: 0 });
+      await flushSupabaseIfDirty();
+
+      const msg = `🔐 *DealBrain PIN Reset OTP*\n\nAapka 6-digit OTP hai: *${otp}*\nYe 10 minute ke liye valid hai.\n\nAgar aapne request nahi ki toh ignore karein.`;
+      const sendRes = await sendWhatsAppTextMessage({ to: cfg.reportPhone, text: msg });
+      if (!sendRes.sent) {
+        return sendJson(res, 502, {
+          error: `OTP WhatsApp par send nahi hua: ${sendRes.reason}`,
+        });
+      }
+      const digits = cfg.reportPhone.replace(/\D/g, "");
+      const maskedPhone = digits.length >= 4 ? `••••${digits.slice(-4)}` : "registered WhatsApp";
+      return sendJson(res, 200, {
+        ok: true,
+        message: `OTP aapke WhatsApp (${maskedPhone}) par bhej diya gaya hai! (10 min valid)`,
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/auth/reset-pin") {
+      const body = await readJsonBody<{ otp?: string; newPin?: string }>(req);
+      const otp = (body.otp ?? "").trim();
+      const newPin = (body.newPin ?? "").trim();
+
+      if (!/^\d{6}$/.test(otp)) {
+        return sendJson(res, 400, { error: "6-digit OTP daalein." });
+      }
+      if (!/^\d{4,8}$/.test(newPin)) {
+        return sendJson(res, 400, { error: "Naya PIN 4 se 8 digits ka hona chahiye." });
+      }
+
+      const record = engine.getPinResetOtp();
+      if (!record) {
+        return sendJson(res, 400, { error: "Pehle OTP request karein." });
+      }
+      if (Date.now() > new Date(record.expiresAtIso).getTime()) {
+        engine.setPinResetOtp(null);
+        await flushSupabaseIfDirty();
+        return sendJson(res, 400, { error: "OTP expire ho gaya. Naya OTP mangwayein." });
+      }
+      if (record.attempts >= 5) {
+        engine.setPinResetOtp(null);
+        await flushSupabaseIfDirty();
+        return sendJson(res, 429, { error: "Bahut zyada galat tries. Naya OTP mangwayein." });
+      }
+
+      if (!verifyPinHash(otp, record.otpHash)) {
+        engine.setPinResetOtp({ ...record, attempts: record.attempts + 1 });
+        await flushSupabaseIfDirty();
+        return sendJson(res, 401, { error: "Galat OTP. Dubara check karein." });
+      }
+
+      const hashed = hashPin(newPin);
+      engine.setAppPinHash(hashed);
+      await flushSupabaseIfDirty();
+      const secureAttr = isVercel ? "; Secure" : "";
+      const token = signAuthCookie(hashed);
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Set-Cookie": `db_auth=${token}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=604800`,
+      });
+      return res.end(JSON.stringify({ ok: true, message: "PIN reset ho gaya! ✅" }));
     }
 
     if (req.method === "POST" && pathname === "/api/auth/logout") {

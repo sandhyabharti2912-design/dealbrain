@@ -199,6 +199,11 @@ export interface DealBrainStoreData {
   appPinHash?: string | null;
   reportPhone?: string | null;
   dailyReportsEnabled?: boolean;
+  pinResetOtp?: {
+    otpHash: string;
+    expiresAtIso: string;
+    attempts: number;
+  } | null;
 }
 
 export type ToughPersonaId = "PRICE_SQUEEZER" | "SCHOOL_COMMUTE_SKEPTIC" | "BUILDER_TRUST_SKEPTIC";

@@ -1441,14 +1441,34 @@
     </div>
   </div>
 
-  <!-- PIN Gate Modal (only when DEAL_BRAIN_PIN is set) -->
+  <!-- PIN Gate Modal (Login + Forgot PIN WhatsApp OTP Reset) -->
   <div class="modal-bg" id="pinModal">
-    <div class="modal-card" style="max-width:360px; text-align:center;">
-      <h3>🔒 DealBrain PIN</h3>
-      <div class="field">
-        <input id="pinInput" type="password" placeholder="PIN daalein" onkeydown="if(event.key==='Enter') submitPin()" />
+    <div class="modal-card" style="max-width:380px; text-align:center;">
+      <div id="pinLoginPane" style="display:grid; gap:12px;">
+        <h3>🔒 DealBrain PIN</h3>
+        <div class="field">
+          <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN daalein" onkeydown="if(event.key==='Enter') submitPin()" />
+        </div>
+        <button class="btn btn-primary" onclick="submitPin()">Unlock</button>
+        <button class="btn btn-ghost btn-sm" style="margin:0 auto;" onclick="showForgotPinPane()">Forgot PIN? (WhatsApp OTP)</button>
       </div>
-      <button class="btn btn-primary" onclick="submitPin()">Unlock</button>
+
+      <div id="pinForgotPane" style="display:none; gap:12px; text-align:left;">
+        <h3 style="text-align:center;">🔑 Reset PIN via WhatsApp</h3>
+        <p class="muted" style="font-size:12.5px; text-align:center;">Aapke saved WhatsApp report number par 6-digit OTP aayega.</p>
+        <button class="btn btn-soft" onclick="requestPinResetOtp()">📲 Send 6-Digit OTP</button>
+        <div id="otpStatusLine" class="muted" style="font-size:12px; text-align:center;"></div>
+        <div class="field">
+          <label>6-Digit OTP</label>
+          <input id="otpInput" type="text" inputmode="numeric" maxlength="6" placeholder="123456" />
+        </div>
+        <div class="field">
+          <label>Naya PIN (4–8 digits)</label>
+          <input id="otpNewPin" type="password" inputmode="numeric" maxlength="8" placeholder="Jaise: 4829" />
+        </div>
+        <button class="btn btn-primary" onclick="confirmPinResetOtp()">✓ Reset &amp; Unlock</button>
+        <button class="btn btn-ghost btn-sm" style="margin:0 auto;" onclick="showPinLoginPane()">← Back to PIN</button>
+      </div>
     </div>
   </div>
 
@@ -2443,6 +2463,54 @@
         await loadState();
       } else {
         showToast('Save fail ho gaya.');
+      }
+    }
+
+    function showForgotPinPane() {
+      document.getElementById('pinLoginPane').style.display = 'none';
+      document.getElementById('pinForgotPane').style.display = 'grid';
+      document.getElementById('otpStatusLine').textContent = '';
+    }
+
+    function showPinLoginPane() {
+      document.getElementById('pinForgotPane').style.display = 'none';
+      document.getElementById('pinLoginPane').style.display = 'grid';
+    }
+
+    async function requestPinResetOtp() {
+      const st = document.getElementById('otpStatusLine');
+      st.style.color = 'var(--muted)';
+      st.textContent = 'OTP bhej rahe hain...';
+      const res = await fetch('/api/auth/request-otp', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        st.style.color = 'var(--brand-hover)';
+        st.textContent = `✅ ${data.message}`;
+        showToast('OTP WhatsApp par bhej diya! ✅');
+      } else {
+        st.style.color = 'var(--hot)';
+        st.textContent = `⚠️ ${data.error || 'OTP fail ho gaya.'}`;
+      }
+    }
+
+    async function confirmPinResetOtp() {
+      const otp = document.getElementById('otpInput').value.trim();
+      const newPin = document.getElementById('otpNewPin').value.trim();
+      const res = await fetch('/api/auth/reset-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ otp, newPin }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('otpInput').value = '';
+        document.getElementById('otpNewPin').value = '';
+        showPinLoginPane();
+        closeModal('pinModal');
+        showToast(data.message || 'PIN reset ho gaya! ✅');
+        await loadState();
+      } else {
+        showToast(data.error || 'Reset fail ho gaya.');
       }
     }
 
